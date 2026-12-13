@@ -353,7 +353,7 @@ function findExactMatches(array $spRows, array $targets): array {
             continue;
         }
         $status = (string)($r['status'] ?? '');
-        if ($status === 'cancelled') {
+        if ($status !== 'completed') {
             continue;
         }
         $matchedShots = [];
@@ -365,7 +365,7 @@ function findExactMatches(array $spRows, array $targets): array {
                     $matchedShots[] = [
                         'shot_number' => $i,
                         'value' => $val,
-                        'is_provisional' => ($status !== 'completed')
+                        'is_provisional' => false
                     ];
                 }
             }
@@ -453,7 +453,6 @@ function buildGroupedRanking(array $records, string $scoreField): array {
         $ranked[] = $rec;
     }
 
-    // TOP5 + 5位同点全表示
     $cutoffScore = null;
     if (count($ranked) >= 5) {
         $cutoffScore = $ranked[4]['score'];

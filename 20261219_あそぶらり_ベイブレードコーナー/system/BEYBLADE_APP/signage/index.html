@@ -5,6 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ランキングサイネージ | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes beyMarqueeScroll {
+      0% {
+        transform: translateX(0%);
+      }
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+    .bey-marquee-track {
+      display: flex;
+      width: max-content;
+      animation: beyMarqueeScroll 24s linear infinite;
+    }
+    .bey-marquee-track:hover {
+      animation-play-state: paused;
+    }
+    /* シュートパワーライブ枠はオフライン・測定中ともに同一高さで固定 */
+    .live-box-fixed {
+      height: 132px;
+    }
+    .live-card-fixed {
+      height: 76px;
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-6">
   <div class="max-w-7xl mx-auto space-y-6">
@@ -19,47 +44,44 @@
           <div>更新モード: 記録変更検知リアルタイム反映</div>
           <div id="last-updated-label">最終更新: -</div>
         </div>
-        <button id="btn-manual-refresh" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow">
-          今すぐ更新
-        </button>
       </div>
     </header>
 
-    <section id="live-measure-box" class="hidden p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 to-slate-900 border border-emerald-500/60">
-      <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-          <span class="text-xs font-black text-emerald-300 tracking-wider">シュートパワー測定中（ライブ速報・最新1件）</span>
+    <section id="live-measure-box" class="live-box-fixed flex flex-col justify-between p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+      <div class="flex items-center justify-between h-5 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="live-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+          <span id="live-status-label" class="text-xs font-black text-slate-400 tracking-wider truncate">シュートパワーライブ（オフライン）</span>
         </div>
-        <span id="live-updated-label" class="text-[11px] text-emerald-400/80 font-mono"></span>
+        <span id="live-updated-label" class="text-[11px] text-slate-400 font-mono truncate ml-2">現在測定中のライブ配信はありません</span>
       </div>
-      <div id="live-measure-list" class="grid grid-cols-1 gap-3"></div>
+      <div id="live-measure-list" class="grid grid-cols-1 shrink-0"></div>
     </section>
 
-    <section id="exact-prize-box" class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-400/60 space-y-3">
+    <section id="exact-prize-box" class="p-4 rounded-2xl bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-400/60 space-y-3 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-xs font-black text-amber-300 tracking-wider">🎯 ピッタリ賞</span>
           <div id="signage-exact-targets" class="flex flex-wrap gap-1.5"></div>
         </div>
-        <span class="text-[11px] text-amber-200/80">達成者一覧</span>
+        <span class="text-[11px] text-amber-200/80">達成者テロップ</span>
       </div>
-      <div id="signage-exact-matches" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      <div id="signage-exact-matches" class="relative w-full overflow-hidden rounded-xl bg-slate-950/80 border border-amber-400/30 py-2.5"></div>
     </section>
 
     <div class="grid lg:grid-cols-2 gap-6">
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 class="text-xl font-black text-sky-400">シュートパワー ランキング TOP5</h2>
-          <span class="text-xs text-slate-400">5位同点全表示・折りたたみ対応</span>
+          <h2 class="text-xl font-black text-sky-400">シュートパワー ランキング TOP3</h2>
+          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／詳細は閉じた状態で格納</span>
         </div>
         <div id="signage-sp-ranking" class="space-y-3"></div>
       </section>
 
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 class="text-xl font-black text-rose-400">連勝バトル ランキング TOP5</h2>
-          <span class="text-xs text-slate-400">5位同点全表示・折りたたみ対応</span>
+          <h2 class="text-xl font-black text-rose-400">連勝バトル ランキング TOP3</h2>
+          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／詳細は閉じた状態で格納</span>
         </div>
         <div id="signage-ws-ranking" class="space-y-3"></div>
       </section>
@@ -72,32 +94,63 @@
     let lastKnownVersion = -1;
     let isRefreshing = false;
 
+    // ランキング更新タイミング（refreshFullRanking）と同期して反映するスナップショット
+    let stagedExactTargets = [];
+    let stagedExactMatches = [];
+
     function renderLiveBox(inProgressList, fetchedAt) {
       const box = document.getElementById('live-measure-box');
+      const dot = document.getElementById('live-status-dot');
+      const statusLabel = document.getElementById('live-status-label');
+      const updatedLabel = document.getElementById('live-updated-label');
       const list = document.getElementById('live-measure-list');
       const singleList = Array.isArray(inProgressList) ? inProgressList.slice(0, 1) : [];
+
       if (singleList.length === 0) {
-        box.classList.add('hidden');
+        box.className = 'live-box-fixed flex flex-col justify-between p-4 rounded-2xl bg-slate-900/80 border border-slate-800';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0';
+        statusLabel.className = 'text-xs font-black text-slate-400 tracking-wider truncate';
+        statusLabel.textContent = 'シュートパワーライブ（オフライン）';
+        updatedLabel.className = 'text-[11px] text-slate-400 font-mono truncate ml-2';
+        updatedLabel.textContent = '現在測定中のライブ配信はありません';
+        list.innerHTML = `
+          <div class="live-card-fixed p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-3 text-slate-400">
+            <div class="min-w-0">
+              <div class="text-sm font-bold leading-5 truncate">OFFLINE — 測定待機中</div>
+              <div class="text-xs text-slate-500 leading-4 mt-0.5 truncate">1投目: - / 2投目: - / 3投目: -</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[11px] leading-4 text-slate-500">LIVE STAND-BY</div>
+              <div class="text-2xl leading-8 font-black font-mono text-slate-600">-</div>
+            </div>
+          </div>
+        `;
         return;
       }
-      box.classList.remove('hidden');
-      document.getElementById('live-updated-label').textContent = `ライブ取得: ${fetchedAt || ''}`;
+
+      box.className = 'live-box-fixed flex flex-col justify-between p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 to-slate-900 border border-emerald-500/60';
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0';
+      statusLabel.className = 'text-xs font-black text-emerald-300 tracking-wider truncate';
+      statusLabel.textContent = 'シュートパワー測定中（ライブ速報・最新1件）';
+      updatedLabel.className = 'text-[11px] text-emerald-400/80 font-mono truncate ml-2';
+      updatedLabel.textContent = `ライブ取得: ${fetchedAt || ''}`;
+
       list.innerHTML = singleList.map(rec => `
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-emerald-500/30 flex items-center justify-between gap-3">
-          <div>
-            <div class="text-sm font-bold">
+        <div class="live-card-fixed p-3 rounded-xl bg-slate-950/70 border border-emerald-500/30 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm font-bold leading-5 truncate">
               <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(rec.entry_number)}</span>
               ${BeyApp.escapeHtml(rec.participant_name)}
             </div>
-            <div class="text-xs text-slate-400 mt-0.5">
+            <div class="text-xs text-slate-400 leading-4 mt-0.5 truncate">
               1投目: <strong class="text-white">${rec.shot1_value || '-'}</strong> /
               2投目: <strong class="text-white">${rec.shot2_value || '-'}</strong> /
               3投目: <strong class="text-white">${rec.shot3_value || '-'}</strong>
             </div>
           </div>
-          <div class="text-right">
-            <div class="text-[11px] text-emerald-300">暫定MAX</div>
-            <div class="text-2xl font-black font-mono text-amber-300">${rec.max_value || '-'}</div>
+          <div class="text-right shrink-0">
+            <div class="text-[11px] leading-4 text-emerald-300">暫定MAX</div>
+            <div class="text-2xl leading-8 font-black font-mono text-amber-300">${rec.max_value || '-'}</div>
           </div>
         </div>
       `).join('');
@@ -111,38 +164,45 @@
       const tList = Array.isArray(targets) ? targets : [];
       const mList = Array.isArray(matches) ? matches : [];
 
-      if (tList.length === 0 && mList.length === 0) {
-        box.classList.add('hidden');
-        return;
-      }
       box.classList.remove('hidden');
 
-      targetsEl.innerHTML = tList.length > 0
-        ? tList.map(n => `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs">${BeyApp.escapeHtml(n)}</span>`).join('')
-        : '<span class="text-xs text-slate-400">未設定</span>';
-
-      if (mList.length === 0) {
-        matchesEl.innerHTML = '<div class="col-span-full text-xs text-amber-200/70 py-1">まだピッタリ達成者はいません</div>';
+      if (tList.length === 0) {
+        targetsEl.innerHTML = '<span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-bold text-xs">ピッタリ賞は設定されていません</span>';
+        matchesEl.innerHTML = '<div class="px-4 text-xs text-slate-400">現在ピッタリ賞の対象数値が設定されていないため、達成者テロップは表示されません。</div>';
         return;
       }
 
-      matchesEl.innerHTML = mList.map(m => {
-        const shotsStr = (m.matched_shots || []).map(s =>
-          `${s.shot_number}投目:${s.value}${s.is_provisional ? '(測定中)' : ''}`
-        ).join(' / ');
+      targetsEl.innerHTML = tList
+        .map(n => `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs">${BeyApp.escapeHtml(n)}</span>`)
+        .join('');
+
+      if (mList.length === 0) {
+        matchesEl.innerHTML = '<div class="px-4 text-xs text-amber-200/70">まだピッタリ達成者はいません</div>';
+        return;
+      }
+
+      const itemsHtml = mList.map(m => {
+        const hitValues = (m.matched_shots || [])
+          .map(s => `${BeyApp.escapeHtml(s.value)}（${BeyApp.escapeHtml(s.shot_number)}投目${s.is_provisional ? '・測定中' : ''}）`)
+          .join(' / ');
         return `
-          <div class="p-3 rounded-xl bg-slate-950/75 border border-amber-400/40 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-sm font-bold">
-                <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
-                ${BeyApp.escapeHtml(m.participant_name)}
-              </div>
-              <div class="text-xs text-amber-300 font-mono mt-0.5">${BeyApp.escapeHtml(shotsStr)}</div>
-            </div>
-            <span class="px-2 py-1 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 font-black text-xs shrink-0">🎯 達成</span>
-          </div>
+          <span class="inline-flex items-center gap-2 px-5 text-sm md:text-base font-black whitespace-nowrap">
+            <span class="text-amber-300">🎯</span>
+            <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
+            <span class="text-white">${BeyApp.escapeHtml(m.participant_name)}</span>
+            <span class="text-slate-400">-</span>
+            <span class="text-amber-300 font-mono">ピッタリ ${hitValues || '-'}</span>
+          </span>
         `;
-      }).join('');
+      }).join('<span class="text-amber-500/50 px-2 font-black select-none">✦</span>');
+
+      const durationSec = Math.max(14, mList.length * 7);
+      matchesEl.innerHTML = `
+        <div class="bey-marquee-track items-center" style="animation-duration: ${durationSec}s;">
+          <div class="flex items-center shrink-0">${itemsHtml}<span class="text-amber-500/50 px-4 font-black select-none">✦</span></div>
+          <div class="flex items-center shrink-0" aria-hidden="true">${itemsHtml}<span class="text-amber-500/50 px-4 font-black select-none">✦</span></div>
+        </div>
+      `;
     }
 
     async function refreshFullRanking(manual = false) {
@@ -156,10 +216,12 @@
         if (!data.has_current) {
           lastKnownEventId = '';
           lastKnownVersion = 0;
+          stagedExactTargets = [];
+          stagedExactMatches = [];
           document.getElementById('signage-event-title').textContent = '現在メイン（開催中）のイベントはありません';
           document.getElementById('signage-event-meta').textContent = '';
-          document.getElementById('exact-prize-box').classList.add('hidden');
-          document.getElementById('live-measure-box').classList.add('hidden');
+          renderExactPrizeSignage(stagedExactTargets, stagedExactMatches);
+          renderLiveBox([], '');
           return;
         }
         const ev = data.event;
@@ -170,20 +232,27 @@
         document.getElementById('signage-event-meta').textContent = `${ev.event_date} ｜ ${ev.venue || ''}`;
         document.getElementById('last-updated-label').textContent = `最終更新: ${data.fetched_at}`;
 
+        // ランキング描画とあわせてピッタリ賞も反映（途中反映によるネタバレ防止）
+        stagedExactTargets = Array.isArray(data.exact_targets) ? data.exact_targets : [];
+        stagedExactMatches = Array.isArray(data.exact_matches) ? data.exact_matches : [];
+
         renderLiveBox(data.in_progress, data.fetched_at);
-        renderExactPrizeSignage(data.exact_targets, data.exact_matches);
+        const rankingOpts = { maxRank: 3, openOnMultiple: false, hideWhenSingle: true };
         BeyApp.renderRankingGroups(
           document.getElementById('signage-sp-ranking'),
           data.shoot_power_ranking,
           'SP',
-          'shoot_power'
+          'shoot_power',
+          rankingOpts
         );
         BeyApp.renderRankingGroups(
           document.getElementById('signage-ws-ranking'),
           data.win_streak_ranking,
           '連勝',
-          'win_streak'
+          'win_streak',
+          rankingOpts
         );
+        renderExactPrizeSignage(stagedExactTargets, stagedExactMatches);
       } catch (e) {
         console.error(e);
       } finally {
@@ -206,8 +275,6 @@
         }
       } catch (e) {}
     }
-
-    document.getElementById('btn-manual-refresh').addEventListener('click', () => refreshFullRanking(true));
 
     refreshFullRanking(false);
     setInterval(watchChanges, 1500);

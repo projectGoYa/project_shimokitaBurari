@@ -227,34 +227,80 @@ const BeyApp = (() => {
       .replace(/"/g, '&quot;');
   }
 
-  /**
-   * 同点明示＋折りたたみ詳細対応のランキング描画
-   */
-  function renderRankingGroups(container, groups, unitLabel, type) {
+  function renderRankingGroups(container, groups, unitLabel, type, options = {}) {
     if (!container) return;
-    if (!groups || groups.length === 0) {
+    const {
+      maxRank = null,
+      openOnMultiple = false,
+      hideWhenSingle = true
+    } = options || {};
+
+    let filteredGroups = Array.isArray(groups) ? groups : [];
+    if (typeof maxRank === 'number' && maxRank > 0) {
+      filteredGroups = filteredGroups.filter(g => Number(g.rank) <= maxRank);
+    }
+
+    if (filteredGroups.length === 0) {
       container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">記録がまだありません</div>`;
       return;
     }
 
-    container.innerHTML = groups.map((g) => {
+    const parseTs = (val) => {
+      if (!val) return null;
+      const str = String(val).trim();
+      if (!str) return null;
+      const ts = Date.parse(str);
+      return Number.isNaN(ts) ? null : ts;
+    };
+
+    const getItemSortKey = (it, idx) => {
+      const ts = (type === 'shoot_power')
+        ? (parseTs(it.completed_at) ?? parseTs(it.updated_at) ?? parseTs(it.started_at))
+        : (parseTs(it.recorded_at) ?? parseTs(it.updated_at));
+      const idStr = String((type === 'shoot_power' ? it.entry_id : it.record_id) || '');
+      const idMatch = idStr.match(/(\d+)$/);
+      const idNum = idMatch ? parseInt(idMatch[1], 10) : -1;
+      return {
+        ts: ts ?? -Infinity,
+        idNum,
+        idStr,
+        idx
+      };
+    };
+
+    container.innerHTML = filteredGroups.map((g) => {
       const rankBadgeColor =
         g.rank === 1 ? 'bg-amber-400 text-slate-950' :
         g.rank === 2 ? 'bg-slate-300 text-slate-900' :
         g.rank === 3 ? 'bg-amber-700 text-white' : 'bg-slate-700 text-white';
 
-      const tiedBadge = g.is_tied
-        ? `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">同率${g.rank}位（${g.count}件）</span>`
+      const items = Array.isArray(g.items) ? g.items : [];
+      const itemCount = items.length > 0 ? items.length : Number(g.count || 0);
+      const hasMultipleDetails = itemCount >= 2;
+
+      // 一番更新が新しい人を1人だけ選出して順位の横に表示（複数連結は絶対にしない）
+      const decorated = items.map((it, idx) => ({ it, k: getItemSortKey(it, idx) }));
+      decorated.sort((a, b) => {
+        if (a.k.ts !== b.k.ts) return b.k.ts - a.k.ts;
+        if (a.k.idNum !== b.k.idNum) return b.k.idNum - a.k.idNum;
+        if (a.k.idStr !== b.k.idStr) return b.k.idStr.localeCompare(a.k.idStr);
+        return b.k.idx - a.k.idx;
+      });
+      const sortedItems = decorated.map(d => d.it);
+
+      const leadItem = sortedItems.length > 0 ? sortedItems[0] : null;
+      const primaryNames = leadItem
+        ? `<span class="font-bold text-white">[No.${escapeHtml(leadItem.entry_number)}] ${escapeHtml(leadItem.participant_name)}</span>`
         : '';
 
-      const primaryNames = g.items.map(it =>
-        `<span class="font-bold text-white">[No.${escapeHtml(it.entry_number)}] ${escapeHtml(it.participant_name)}</span>`
-      ).join('<span class="text-slate-400 mx-1.5">/</span>');
+      const tiedBadge = g.is_tied
+        ? `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">同率${g.rank}位（${itemCount}名・最新1名表示）</span>`
+        : '';
 
-      const detailRows = g.items.map(it => {
+      const detailRows = sortedItems.map(it => {
         const subInfo = type === 'shoot_power'
-          ? `1回目: ${it.shot1_value || '-'} / 2回目: ${it.shot2_value || '-'} / 3回目: ${it.shot3_value || '-'} (${escapeHtml(it.completed_at || '')})`
-          : `記録日時: ${escapeHtml(it.recorded_at || '')}`;
+          ? `1回目: ${it.shot1_value || '-'} / 2回目: ${it.shot2_value || '-'} / 3回目: ${it.shot3_value || '-'} (${escapeHtml(it.completed_at || it.updated_at || '')})`
+          : `記録日時: ${escapeHtml(it.recorded_at || it.updated_at || '')}`;
         return `
           <div class="flex flex-wrap items-center justify-between text-xs py-1.5 px-3 bg-slate-900/70 rounded border border-slate-700/70">
             <div>
@@ -265,6 +311,20 @@ const BeyApp = (() => {
           </div>
         `;
       }).join('');
+
+      const shouldShowDetails = !hideWhenSingle || hasMultipleDetails;
+      const openAttr = (openOnMultiple && hasMultipleDetails) ? ' open' : '';
+
+      const detailsHtml = shouldShowDetails ? `
+          <details class="mt-2.5 group"${openAttr}>
+            <summary class="cursor-pointer text-xs text-sky-300 hover:text-sky-200 select-none flex items-center gap-1">
+              <span>詳細内訳（${itemCount}名）</span>
+            </summary>
+            <div class="mt-2 space-y-1.5">
+              ${detailRows}
+            </div>
+          </details>
+      ` : '';
 
       return `
         <div class="bg-slate-800/90 border ${g.is_tied ? 'border-rose-500/50' : 'border-slate-700'} rounded-xl p-3.5 shadow-sm">
@@ -285,15 +345,7 @@ const BeyApp = (() => {
               <span class="text-xs text-slate-300 ml-1">${escapeHtml(unitLabel)}</span>
             </div>
           </div>
-
-          <details class="mt-2.5 group">
-            <summary class="cursor-pointer text-xs text-sky-300 hover:text-sky-200 select-none flex items-center gap-1">
-              <span>▶ 詳細内訳を表示（${g.count}件）</span>
-            </summary>
-            <div class="mt-2 space-y-1.5">
-              ${detailRows}
-            </div>
-          </details>
+          ${detailsHtml}
         </div>
       `;
     }).join('');

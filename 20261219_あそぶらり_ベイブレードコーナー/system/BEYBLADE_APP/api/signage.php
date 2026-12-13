@@ -59,7 +59,7 @@ try {
 
     $spActive = array_values(array_filter($spRows, static fn($r) => ($r['is_deleted'] ?? 'false') === 'false'));
     $spCompleted = array_values(array_filter($spActive, static fn($r) => $r['status'] === 'completed'));
-    $exactMatches = findExactMatches($spActive, $exactTargets);
+    $exactMatches = findExactMatches($spCompleted, $exactTargets);
 
     if ($mode === 'live') {
         jsonResponse(true, [
