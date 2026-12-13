@@ -1,0 +1,350 @@
+<?php
+declare(strict_types=1);
+
+define('APP_ROOT', dirname(__DIR__));
+define('DATA_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'data');
+define('EVENTS_CSV', DATA_DIR . DIRECTORY_SEPARATOR . 'events.csv');
+define('EVENTS_DIR', DATA_DIR . DIRECTORY_SEPARATOR . 'events');
+define('BACKUPS_DIR', DATA_DIR . DIRECTORY_SEPARATOR . 'backups');
+define('LOCKS_DIR', DATA_DIR . DIRECTORY_SEPARATOR . 'locks');
+
+const CSV_SCHEMAS = [
+    'events' => [
+        'event_id', 'event_name', 'event_date', 'venue', 'description',
+        'status', 'is_current', 'created_at', 'started_at', 'paused_at',
+        'resumed_at', 'ended_at', 'backup_created', 'backup_created_at'
+    ],
+    'participants' => [
+        'participant_id', 'entry_number', 'name',
+        'registered_at', 'updated_at', 'is_deleted', 'deleted_at'
+    ],
+    'shoot_power' => [
+        'entry_id', 'participant_id', 'entry_number', 'participant_name',
+        'session_id', 'client_ip', 'status',
+        'shot1_value', 'shot1_at', 'shot2_value', 'shot2_at', 'shot3_value', 'shot3_at',
+        'attempt_count', 'max_value', 'started_at', 'completed_at', 'updated_at'
+    ],
+    'win_streak' => [
+        'record_id', 'participant_id', 'entry_number', 'participant_name',
+        'win_count', 'client_ip', 'recorded_at', 'updated_at', 'is_deleted', 'deleted_at'
+    ]
+];
+
+function jsonResponse(bool $ok, array $payload = [], int $statusCode = 200): void {
+    http_response_code($statusCode);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo json_encode(array_merge(['ok' => $ok], $payload), JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function nowIso(): string {
+    return (new DateTimeImmutable('now', new DateTimeZone('Asia/Tokyo')))->format('c');
+}
+
+function getClientIp(): string {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    return trim((string)$ip);
+}
+
+function ensureDirectories(): void {
+    foreach ([DATA_DIR, EVENTS_DIR, BACKUPS_DIR, LOCKS_DIR] as $dir) {
+        if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
+            throw new RuntimeException("ディレクトリの作成に失敗しました: {$dir}");
+        }
+    }
+}
+
+/**
+ * 排他ファイルロック取得（タイムアウト付き・短間隔リトライ）
+ */
+function acquireLock(string $lockName, int $timeoutMs = 3000) {
+    ensureDirectories();
+    $safeName = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $lockName);
+    $lockFile = LOCKS_DIR . DIRECTORY_SEPARATOR . "{$safeName}.lock";
+    $fp = fopen($lockFile, 'c+');
+    if ($fp === false) {
+        throw new RuntimeException('ロックファイルを開けません。');
+    }
+
+    $deadline = microtime(true) + ($timeoutMs / 1000);
+    while (!flock($fp, LOCK_EX | LOCK_NB)) {
+        if (microtime(true) >= $deadline) {
+            fclose($fp);
+            throw new RuntimeException('現在別の処理が進行中です（ロックタイムアウト）。少し待ってから再試行してください。');
+        }
+        usleep(100000);
+    }
+    return $fp;
+}
+
+function releaseLock($fp): void {
+    if (is_resource($fp)) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
+}
+
+/**
+ * CSV読み込み＋整合性検証（自動リトライ3回）
+ */
+function readCsvValidated(string $filePath, string $schemaKey): array {
+    $expectedHeaders = CSV_SCHEMAS[$schemaKey] ?? null;
+    if ($expectedHeaders === null) {
+        throw new InvalidArgumentException("未知のスキーマです: {$schemaKey}");
+    }
+
+    if (!file_exists($filePath)) {
+        return [];
+    }
+
+    $lastError = null;
+    for ($attempt = 1; $attempt <= 3; $attempt++) {
+        try {
+            $raw = file_get_contents($filePath);
+            if ($raw === false) {
+                throw new RuntimeException('ファイルの読み込みに失敗しました。');
+            }
+            if (strncmp($raw, "\xEF\xBB\xBF", 3) === 0) {
+                $raw = substr($raw, 3);
+            }
+
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, $raw);
+            rewind($stream);
+
+            $headers = fgetcsv($stream);
+            if ($headers === false) {
+                fclose($stream);
+                return [];
+            }
+            $headers = array_map('trim', $headers);
+
+            if ($headers !== $expectedHeaders) {
+                fclose($stream);
+                throw new RuntimeException("CSVヘッダーが設計仕様と一致しません（{$schemaKey}）。Excel等で列構成が変更された可能性があります。");
+            }
+
+            $rows = [];
+            $lineNum = 1;
+            while (($cols = fgetcsv($stream)) !== false) {
+                $lineNum++;
+                if ($cols === [null] || (count($cols) === 1 && trim((string)$cols[0]) === '')) {
+                    continue;
+                }
+                if (count($cols) !== count($expectedHeaders)) {
+                    fclose($stream);
+                    throw new RuntimeException("{$schemaKey} の {$lineNum} 行目で列数が一致しません（期待:" . count($expectedHeaders) . " / 実際:" . count($cols) . "）。");
+                }
+                $row = array_combine($expectedHeaders, $cols);
+                validateRowTypes($schemaKey, $row, $lineNum);
+                $rows[] = $row;
+            }
+            fclose($stream);
+            return $rows;
+        } catch (Throwable $e) {
+            $lastError = $e;
+            if ($attempt < 3) {
+                usleep(150000);
+            }
+        }
+    }
+    throw $lastError;
+}
+
+function validateRowTypes(string $schemaKey, array $row, int $lineNum): void {
+    $intFields = [
+        'shoot_power' => ['shot1_value', 'shot2_value', 'shot3_value', 'attempt_count', 'max_value'],
+        'win_streak'  => ['win_count']
+    ];
+    $boolFields = [
+        'events'       => ['is_current', 'backup_created'],
+        'participants' => ['is_deleted'],
+        'win_streak'   => ['is_deleted']
+    ];
+
+    foreach ($intFields[$schemaKey] ?? [] as $field) {
+        $val = trim((string)($row[$field] ?? ''));
+        if ($val !== '' && !preg_match('/^\d+$/', $val)) {
+            throw new RuntimeException("{$schemaKey} の {$lineNum} 行目 [{$field}] に整数以外の値（{$val}）が含まれています。");
+        }
+    }
+
+    foreach ($boolFields[$schemaKey] ?? [] as $field) {
+        $val = trim((string)($row[$field] ?? ''));
+        if (!in_array($val, ['true', 'false'], true)) {
+            throw new RuntimeException("{$schemaKey} の {$lineNum} 行目 [{$field}] が true/false ではありません（{$val}）。");
+        }
+    }
+}
+
+function writeCsvAtomic(string $filePath, string $schemaKey, array $rows): void {
+    $headers = CSV_SCHEMAS[$schemaKey] ?? null;
+    if ($headers === null) {
+        throw new InvalidArgumentException("未知のスキーマです: {$schemaKey}");
+    }
+
+    $dir = dirname($filePath);
+    if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
+        throw new RuntimeException("保存先ディレクトリを作成できません: {$dir}");
+    }
+
+    $lastError = null;
+    for ($attempt = 1; $attempt <= 3; $attempt++) {
+        $tmpFile = $filePath . '.tmp.' . getmypid() . '.' . uniqid('', true);
+        try {
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, "\xEF\xBB\xBF");
+            writeCsvLineCrlf($stream, $headers);
+            foreach ($rows as $row) {
+                $line = [];
+                foreach ($headers as $col) {
+                    $line[] = (string)($row[$col] ?? '');
+                }
+                writeCsvLineCrlf($stream, $line);
+            }
+
+            rewind($stream);
+            $content = stream_get_contents($stream);
+            fclose($stream);
+
+            if (file_put_contents($tmpFile, $content, LOCK_EX) === false) {
+                throw new RuntimeException('一時ファイルへの書き込みに失敗しました。');
+            }
+
+            readCsvValidated($tmpFile, $schemaKey);
+
+            if (!@rename($tmpFile, $filePath)) {
+                if (file_exists($filePath)) {
+                    @unlink($filePath);
+                }
+                if (!@rename($tmpFile, $filePath)) {
+                    throw new RuntimeException('本ファイルへの置換に失敗しました。');
+                }
+            }
+            return;
+        } catch (Throwable $e) {
+            $lastError = $e;
+            if (file_exists($tmpFile)) {
+                @unlink($tmpFile);
+            }
+            if ($attempt < 3) {
+                usleep(150000);
+            }
+        }
+    }
+    throw $lastError;
+}
+
+function writeCsvLineCrlf($stream, array $fields): void {
+    $temp = fopen('php://temp', 'r+');
+    fputcsv($temp, $fields);
+    rewind($temp);
+    $line = rtrim((string)fgets($temp), "\r\n") . "\r\n";
+    fclose($temp);
+    fwrite($stream, $line);
+}
+
+function nextSequentialId(array $rows, string $idField, string $prefix): string {
+    $max = 0;
+    $pattern = '/^' . preg_quote($prefix, '/') . '(\d+)$/';
+    foreach ($rows as $row) {
+        $val = (string)($row[$idField] ?? '');
+        if (preg_match($pattern, $val, $m)) {
+            $num = (int)$m[1];
+            if ($num > $max) {
+                $max = $num;
+            }
+        }
+    }
+    return sprintf('%s%06d', $prefix, $max + 1);
+}
+
+function getCurrentEvent(): ?array {
+    ensureDirectories();
+    if (!file_exists(EVENTS_CSV)) {
+        writeCsvAtomic(EVENTS_CSV, 'events', []);
+        return null;
+    }
+    $events = readCsvValidated(EVENTS_CSV, 'events');
+    foreach ($events as $ev) {
+        if ($ev['is_current'] === 'true') {
+            return $ev;
+        }
+    }
+    return null;
+}
+
+function getEventById(string $eventId): ?array {
+    ensureDirectories();
+    if (!file_exists(EVENTS_CSV)) {
+        return null;
+    }
+    $events = readCsvValidated(EVENTS_CSV, 'events');
+    foreach ($events as $ev) {
+        if ($ev['event_id'] === $eventId) {
+            return $ev;
+        }
+    }
+    return null;
+}
+
+function eventCsvPath(string $eventId, string $fileName): string {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
+    return EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . $fileName;
+}
+
+/**
+ * 同点同順位・TOP5（5位同点全表示）・同点グループ化ランキング生成
+ */
+function buildGroupedRanking(array $records, string $scoreField): array {
+    usort($records, static function (array $a, array $b) use ($scoreField): int {
+        return ((int)$b[$scoreField]) <=> ((int)$a[$scoreField]);
+    });
+
+    $ranked = [];
+    $prevScore = null;
+    $currentRank = 0;
+    foreach ($records as $idx => $rec) {
+        $score = (int)$rec[$scoreField];
+        if ($prevScore === null || $score < $prevScore) {
+            $currentRank = $idx + 1;
+            $prevScore = $score;
+        }
+        $rec['rank'] = $currentRank;
+        $rec['score'] = $score;
+        $ranked[] = $rec;
+    }
+
+    // TOP5 + 5位同点全表示
+    $cutoffScore = null;
+    if (count($ranked) >= 5) {
+        $cutoffScore = $ranked[4]['score'];
+    }
+    $filtered = array_filter($ranked, static function (array $rec) use ($cutoffScore): bool {
+        if ($cutoffScore === null) {
+            return true;
+        }
+        return $rec['score'] >= $cutoffScore;
+    });
+
+    // 同点グループ化
+    $groups = [];
+    foreach ($filtered as $rec) {
+        $key = $rec['rank'] . '_' . $rec['score'];
+        if (!isset($groups[$key])) {
+            $groups[$key] = [
+                'rank' => $rec['rank'],
+                'score' => $rec['score'],
+                'count' => 0,
+                'is_tied' => false,
+                'items' => []
+            ];
+        }
+        $groups[$key]['items'][] = $rec;
+        $groups[$key]['count']++;
+        $groups[$key]['is_tied'] = ($groups[$key]['count'] > 1);
+    }
+
+    return array_values($groups);
+}

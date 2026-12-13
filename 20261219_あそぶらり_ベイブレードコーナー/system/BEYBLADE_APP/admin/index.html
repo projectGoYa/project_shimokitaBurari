@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>総合管理画面 | BEYBLADE X</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <!-- 多重起動ブロックモーダル -->
+  <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
+    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h2 class="text-xl font-bold text-rose-400">総合管理画面は既に開かれています</h2>
+      <p id="lock-block-msg" class="text-sm text-slate-300"></p>
+      <div class="flex gap-3 pt-2">
+        <button id="btn-force-takeover" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-bold">
+          この画面に制御を切り替える
+        </button>
+        <a href="../index.html" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">トップへ戻る</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-6xl mx-auto p-6 space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
+          <span class="text-xs px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">総合管理画面（1インスタンス限定）</span>
+        </div>
+        <h1 class="text-2xl font-black mt-1">イベント・参加者管理</h1>
+      </div>
+      <div id="status-toast" class="text-sm text-emerald-400 font-semibold"></div>
+    </header>
+
+    <!-- エラー＋手動再試行バナー -->
+    <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
+      <div id="error-text" class="text-sm text-rose-200"></div>
+      <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+      <!-- イベント作成・一覧 -->
+      <section class="lg:col-span-1 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+        <h2 class="font-bold text-lg border-b border-slate-800 pb-2">新規イベント作成</h2>
+        <form id="form-create-event" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">イベント名 *</label>
+            <input type="text" name="event_name" required placeholder="例：＠下北沢「あそぶらり」大会" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">開催日 *</label>
+            <input type="date" name="event_date" required class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">開催場所</label>
+            <input type="text" name="venue" placeholder="例：ミカン下北 POPUPスペース" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">説明・備考</label>
+            <textarea name="description" rows="2" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm"></textarea>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" name="auto_start" checked class="rounded">
+            作成と同時に開催中（現在イベント）にする
+          </label>
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold text-sm">
+            イベントを作成
+          </button>
+        </form>
+
+        <div class="pt-4 border-t border-slate-800 space-y-2">
+          <h3 class="font-bold text-sm text-slate-300">イベント一覧</h3>
+          <div id="event-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+        </div>
+      </section>
+
+      <!-- 選択中イベントの参加者管理 -->
+      <section class="lg:col-span-2 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 id="selected-event-title" class="font-bold text-lg">イベント未選択</h2>
+            <p id="selected-event-meta" class="text-xs text-slate-400"></p>
+          </div>
+          <div id="event-controls" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <form id="form-add-participant" class="grid sm:grid-cols-4 gap-3 bg-slate-800/60 p-3.5 rounded-xl">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">エントリーNo. *</label>
+            <input type="text" name="entry_number" required placeholder="例：001" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-slate-400 mb-1">参加者名（ブレーダー名）*</label>
+            <input type="text" name="name" required placeholder="例：タロウ" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-sm">
+              参加者登録
+            </button>
+          </div>
+        </form>
+
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-300">参加者一覧</h3>
+          <label class="flex items-center gap-1.5 text-xs text-slate-400">
+            <input type="checkbox" id="chk-show-deleted">
+            削除済み（論理削除）も表示
+          </label>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3">No.</th>
+                <th class="py-2 px-3">参加者名</th>
+                <th class="py-2 px-3">内部ID</th>
+                <th class="py-2 px-3">状態</th>
+                <th class="py-2 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="participants-tbody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    let selectedEventId = '';
+    let lastRetryFn = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('status-toast');
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3500);
+    }
+
+    function showError(err, retryFn = null) {
+      lastRetryFn = retryFn;
+      const banner = document.getElementById('error-banner');
+      document.getElementById('error-text').textContent = err.message || String(err);
+      banner.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('error-banner').classList.add('hidden');
+      lastRetryFn = null;
+    }
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      if (lastRetryFn) lastRetryFn();
+    });
+
+    async function loadEvents() {
+      clearError();
+      try {
+        const data = await BeyApp.apiRequest('../api/events.php?action=list', {}, { lockUi: false });
+        const listEl = document.getElementById('event-list');
+        if (!selectedEventId && data.current_event) {
+          selectedEventId = data.current_event.event_id;
+        } else if (!selectedEventId && data.events.length > 0) {
+          selectedEventId = data.events[data.events.length - 1].event_id;
+        }
+
+        listEl.innerHTML = data.events.slice().reverse().map(ev => {
+          const isSel = ev.event_id === selectedEventId;
+          const badge = ev.is_current === 'true'
+            ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500/20 text-emerald-300 font-bold">現在イベント</span>'
+            : `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-700 text-slate-300">${ev.status}</span>`;
+          return `
+            <button onclick="selectEvent('${ev.event_id}')" class="w-full text-left p-3 rounded-xl border ${isSel ? 'border-blue-500 bg-slate-800' : 'border-slate-800 bg-slate-950/60 hover:bg-slate-800/50'}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm truncate">${BeyApp.escapeHtml(ev.event_name)}</span>
+                ${badge}
+              </div>
+              <div class="text-xs text-slate-400 mt-1">${BeyApp.escapeHtml(ev.event_date)} ｜ ${BeyApp.escapeHtml(ev.venue || '会場未設定')}</div>
+            </button>
+          `;
+        }).join('') || '<p class="text-xs text-slate-500">イベントがありません</p>';
+
+        const currentObj = data.events.find(e => e.event_id === selectedEventId);
+        renderSelectedEvent(currentObj);
+        if (currentObj) {
+          await loadParticipants();
+        }
+      } catch (err) {
+        showError(err, loadEvents);
+      }
+    }
+
+    function selectEvent(id) {
+      selectedEventId = id;
+      loadEvents();
+    }
+
+    function renderSelectedEvent(ev) {
+      const titleEl = document.getElementById('selected-event-title');
+      const metaEl = document.getElementById('selected-event-meta');
+      const ctrlEl = document.getElementById('event-controls');
+      if (!ev) {
+        titleEl.textContent = 'イベント未選択';
+        metaEl.textContent = '';
+        ctrlEl.innerHTML = '';
+        return;
+      }
+      titleEl.textContent = `${ev.event_name} (${ev.event_id})`;
+      metaEl.textContent = `開催日: ${ev.event_date} / 場所: ${ev.venue || '-'} / 状態: ${ev.status} / バックアップ: ${ev.backup_created === 'true' ? '作成済' : '未作成'}`;
+
+      let btns = '';
+      if (ev.status !== 'active') {
+        btns += `<button onclick="changeStatus('active')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">開始 / 再開</button>`;
+      }
+      if (ev.status === 'active') {
+        btns += `<button onclick="changeStatus('paused')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold">一時停止</button>`;
+      }
+      if (ev.status !== 'finished') {
+        btns += `<button onclick="changeStatus('finished')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold">イベント終了（バックアップ作成）</button>`;
+      }
+      ctrlEl.innerHTML = btns;
+    }
+
+    async function changeStatus(status) {
+      if (status === 'finished' && !confirm('イベントを終了し、CSV一式をバックアップしますか？')) return;
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/events.php', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'set_status', event_id: selectedEventId, status })
+        }, { busyMessage: 'イベント状態を更新中...' });
+        showToast('イベント状態を更新しました');
+        await loadEvents();
+      } catch (err) {
+        showError(err, () => changeStatus(status));
+      }
+    }
+
+    async function loadParticipants() {
+      if (!selectedEventId) return;
+      const inc = document.getElementById('chk-show-deleted').checked ? '1' : '0';
+      try {
+        const data = await BeyApp.apiRequest(`../api/participants.php?action=list&event_id=${encodeURIComponent(selectedEventId)}&include_deleted=${inc}`, {}, { lockUi: false });
+        const tbody = document.getElementById('participants-tbody');
+        tbody.innerHTML = data.participants.map(p => {
+          const deleted = p.is_deleted === 'true';
+          return `
+            <tr class="${deleted ? 'opacity-50 bg-rose-950/20' : ''}">
+              <td class="py-2.5 px-3 font-mono font-bold text-sky-400">${BeyApp.escapeHtml(p.entry_number)}</td>
+              <td class="py-2.5 px-3 font-semibold">${BeyApp.escapeHtml(p.name)}</td>
+              <td class="py-2.5 px-3 font-mono text-xs text-slate-400">${BeyApp.escapeHtml(p.participant_id)}</td>
+              <td class="py-2.5 px-3 text-xs">${deleted ? '<span class="text-rose-400">削除済</span>' : '<span class="text-emerald-400">有効</span>'}</td>
+              <td class="py-2.5 px-3 text-right">
+                ${deleted
+                  ? `<button onclick="toggleParticipant('restore', '${p.participant_id}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
+                  : `<button onclick="toggleParticipant('delete', '${p.participant_id}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">論理削除</button>`
+                }
+              </td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-500 text-xs">参加者が登録されていません</td></tr>';
+      } catch (err) {
+        showError(err, loadParticipants);
+      }
+    }
+
+    async function toggleParticipant(action, pid) {
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/participants.php', {
+          method: 'POST',
+          body: JSON.stringify({ action, event_id: selectedEventId, participant_id: pid })
+        }, { busyMessage: '参加者情報を更新中...' });
+        showToast(action === 'delete' ? '論理削除しました' : '復元しました');
+        await loadParticipants();
+      } catch (err) {
+        showError(err, () => toggleParticipant(action, pid));
+      }
+    }
+
+    document.getElementById('form-create-event').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      const fd = new FormData(e.target);
+      const payload = {
+        action: 'create',
+        event_name: fd.get('event_name'),
+        event_date: fd.get('event_date'),
+        venue: fd.get('venue'),
+        description: fd.get('description'),
+        auto_start: fd.get('auto_start') === 'on'
+      };
+      try {
+        const res = await BeyApp.apiRequest('../api/events.php', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }, { busyMessage: 'イベント作成・CSV初期化中...' });
+        selectedEventId = res.event.event_id;
+        e.target.reset();
+        showToast('イベントを作成しました');
+        await loadEvents();
+      } catch (err) {
+        showError(err);
+      }
+    });
+
+    document.getElementById('form-add-participant').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      const fd = new FormData(e.target);
+      try {
+        await BeyApp.apiRequest('../api/participants.php', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'add',
+            event_id: selectedEventId,
+            entry_number: fd.get('entry_number'),
+            name: fd.get('name')
+          })
+        }, { busyMessage: '参加者をCSVへ保存中...' });
+        e.target.reset();
+        showToast('参加者を登録しました');
+        await loadParticipants();
+      } catch (err) {
+        showError(err);
+      }
+    });
+
+    document.getElementById('chk-show-deleted').addEventListener('change', loadParticipants);
+
+    (async () => {
+      document.querySelector('input[name="event_date"]').value = new Date().toISOString().slice(0, 10);
+      await BeyApp.initScreenLock('admin', (info, takeoverFn) => {
+        const modal = document.getElementById('lock-block-modal');
+        document.getElementById('lock-block-msg').textContent = info.error;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('btn-force-takeover').onclick = async () => {
+          await takeoverFn();
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          loadEvents();
+        };
+      });
+      await loadEvents();
+    })();
+  </script>
+</body>
+</html>

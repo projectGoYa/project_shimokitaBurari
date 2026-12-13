@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>シュートパワー測定 | BEYBLADE X</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <!-- 同一IP重複ブロックモーダル -->
+  <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
+    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h2 class="text-xl font-bold text-rose-400">同一端末（同一IP）で既に開かれています</h2>
+      <p id="lock-block-msg" class="text-sm text-slate-300"></p>
+      <div class="flex gap-3 pt-2">
+        <button id="btn-force-takeover" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-bold">
+          このタブに切り替える
+        </button>
+        <a href="../index.html" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">トップへ戻る</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 未確定 in_progress 復旧モーダル（3択） -->
+  <div id="recovery-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 p-4">
+    <div class="bg-slate-900 border-2 border-amber-500 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="inline-block px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">
+        未確定の測定データ検出（自動再開なし）
+      </div>
+      <h2 class="text-xl font-black">前回の測定セッションが残っています</h2>
+      <div id="recovery-info" class="p-3.5 rounded-xl bg-slate-800 text-sm space-y-1"></div>
+      <p class="text-xs text-slate-400">ベイバトルパスの接続状態を確認のうえ、操作を選択してください。</p>
+      <div class="grid sm:grid-cols-3 gap-2.5 pt-2">
+        <button id="btn-rec-resume" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm">
+          測定を再開する
+        </button>
+        <button id="btn-rec-complete" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-sm">
+          ここまでの記録で確定
+        </button>
+        <button id="btn-rec-cancel" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 font-bold text-sm">
+          取消（cancelled）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto p-6 space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
+          <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">別IP複数端末同時利用対応</span>
+          <span id="client-ip-badge" class="text-xs font-mono text-slate-400"></span>
+        </div>
+        <h1 class="text-2xl font-black mt-1">シュートパワー測定</h1>
+      </div>
+      <div id="event-header-info" class="text-right text-xs text-slate-400"></div>
+    </header>
+
+    <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
+      <div id="error-text" class="text-sm text-rose-200"></div>
+      <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
+    </div>
+
+    <div class="grid lg:grid-cols-5 gap-6">
+      <!-- 測定操作パネル -->
+      <section class="lg:col-span-3 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
+        <!-- BLE接続確認エリア -->
+        <div class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs text-slate-400">ベイバトルパス接続状態</div>
+            <div id="ble-status-text" class="text-sm font-bold text-amber-300">未接続（手入力モード待機 / BLE接続確認前）</div>
+          </div>
+          <button id="btn-ble-connect" type="button" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
+            BLE接続テスト / 接続確認
+          </button>
+        </div>
+
+        <!-- 新規セッション開始 -->
+        <div id="start-panel" class="space-y-3">
+          <h2 class="font-bold text-base">1. 参加者を選択して測定開始</h2>
+          <div class="flex gap-2">
+            <select id="select-participant" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"></select>
+            <button id="btn-start-session" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm shrink-0">
+              測定開始
+            </button>
+          </div>
+        </div>
+
+        <!-- 測定中パネル -->
+        <div id="active-panel" class="hidden space-y-4 border-t border-slate-800 pt-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">測定進行中</span>
+              <h3 id="active-player-label" class="text-lg font-black mt-1"></h3>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-400">現在のMAX値</div>
+              <div id="active-max-val" class="text-3xl font-black text-amber-300 font-mono">-</div>
+            </div>
+          </div>
+
+          <!-- 3投スロット -->
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+              <div class="text-xs text-slate-400">1回目</div>
+              <div id="shot-val-1" class="text-2xl font-black font-mono mt-1">-</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+              <div class="text-xs text-slate-400">2回目</div>
+              <div id="shot-val-2" class="text-2xl font-black font-mono mt-1">-</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+              <div class="text-xs text-slate-400">3回目</div>
+              <div id="shot-val-3" class="text-2xl font-black font-mono mt-1">-</div>
+            </div>
+          </div>
+
+          <!-- 測定値入力（1投ごとにCSV自動保存） -->
+          <form id="form-shot" class="flex gap-2">
+            <input type="number" id="input-shot-val" min="1" step="1" required placeholder="測定値（整数）を入力" class="flex-1 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-lg font-mono font-bold">
+            <button type="submit" id="btn-save-shot" class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-sm shrink-0">
+              測定値を保存
+            </button>
+          </form>
+
+          <div class="flex gap-3 pt-2">
+            <button id="btn-complete-session" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+              記録を確定する（ランキング反映）
+            </button>
+            <button id="btn-cancel-session" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold">
+              測定取消
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ランキング（同点折りたたみ） -->
+      <section class="lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+        <h2 class="font-bold text-base border-b border-slate-800 pb-2">シュートパワー TOP5（同点折りたたみ）</h2>
+        <div id="sp-ranking-list" class="space-y-2.5"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    let currentEvent = null;
+    let activeRecord = null;
+    let recoveryChecked = false;
+    let lastRetryFn = null;
+
+    function showError(err, retryFn = null) {
+      lastRetryFn = retryFn;
+      document.getElementById('error-text').textContent = err.message || String(err);
+      document.getElementById('error-banner').classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('error-banner').classList.add('hidden');
+      lastRetryFn = null;
+    }
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      if (lastRetryFn) lastRetryFn();
+    });
+
+    // Web Bluetooth API 接続テスト枠（実機パケット解析時に拡張）
+    document.getElementById('btn-ble-connect').addEventListener('click', async () => {
+      const statusEl = document.getElementById('ble-status-text');
+      if (!navigator.bluetooth) {
+        statusEl.textContent = 'このブラウザはWeb Bluetooth非対応です（手入力で継続可能）';
+        return;
+      }
+      try {
+        statusEl.textContent = 'ベイバトルパスを検索中...';
+        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+        statusEl.textContent = `接続確認OK: ${device.name || '名称未設定デバイス'}（実機パケット未確定のため数値入力も併用可）`;
+        statusEl.className = 'text-sm font-bold text-emerald-400';
+      } catch (e) {
+        statusEl.textContent = `BLE接続未完了: ${e.message}`;
+      }
+    });
+
+    async function loadState() {
+      clearError();
+      try {
+        const evData = await BeyApp.apiRequest('../api/events.php?action=list', {}, { lockUi: false });
+        currentEvent = evData.current_event;
+        document.getElementById('client-ip-badge').textContent = `クライアントIP: ${evData.client_ip}`;
+
+        if (!currentEvent) {
+          document.getElementById('event-header-info').textContent = '開催中イベントなし';
+          return;
+        }
+        document.getElementById('event-header-info').innerHTML =
+          `<div class="font-bold text-white">${BeyApp.escapeHtml(currentEvent.event_name)}</div><div>${currentEvent.event_date} / ${currentEvent.status}</div>`;
+
+        const [pData, spData] = await Promise.all([
+          BeyApp.apiRequest(`../api/participants.php?action=list&event_id=${encodeURIComponent(currentEvent.event_id)}`, {}, { lockUi: false }),
+          BeyApp.apiRequest(`../api/shoot_power.php?action=list&event_id=${encodeURIComponent(currentEvent.event_id)}`, {}, { lockUi: false })
+        ]);
+
+        const sel = document.getElementById('select-participant');
+        sel.innerHTML = pData.participants.map(p =>
+          `<option value="${BeyApp.escapeHtml(p.participant_id)}">[No.${BeyApp.escapeHtml(p.entry_number)}] ${BeyApp.escapeHtml(p.name)}</option>`
+        ).join('') || '<option value="">参加者が未登録です</option>';
+
+        BeyApp.renderRankingGroups(
+          document.getElementById('sp-ranking-list'),
+          spData.ranking_groups,
+          'SP',
+          'shoot_power'
+        );
+
+        activeRecord = spData.my_in_progress;
+
+        // 初回ロード時に未確定 in_progress があれば3択復旧モーダルを表示
+        if (activeRecord && !recoveryChecked) {
+          recoveryChecked = true;
+          openRecoveryModal(activeRecord);
+        } else {
+          recoveryChecked = true;
+          renderActivePanel();
+        }
+      } catch (err) {
+        showError(err, loadState);
+      }
+    }
+
+    function openRecoveryModal(rec) {
+      if (!BeyApp.canOpenPopup()) return;
+      const modal = document.getElementById('recovery-modal');
+      document.getElementById('recovery-info').innerHTML = `
+        <div><strong>挑戦ID:</strong> <span class="font-mono">${rec.entry_id}</span></div>
+        <div><strong>参加者:</strong> [No.${BeyApp.escapeHtml(rec.entry_number)}] ${BeyApp.escapeHtml(rec.participant_name)}</div>
+        <div><strong>測定済み:</strong> ${rec.attempt_count}回（1回目: ${rec.shot1_value || '-'} / 2回目: ${rec.shot2_value || '-'} / 3回目: ${rec.shot3_value || '-'}）</div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('btn-rec-resume').onclick = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        renderActivePanel();
+      };
+      document.getElementById('btn-rec-complete').onclick = async () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        await completeSession(rec.entry_id);
+      };
+      document.getElementById('btn-rec-cancel').onclick = async () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        await cancelSession(rec.entry_id);
+      };
+    }
+
+    function renderActivePanel() {
+      const startPanel = document.getElementById('start-panel');
+      const activePanel = document.getElementById('active-panel');
+      if (!activeRecord) {
+        startPanel.classList.remove('hidden');
+        activePanel.classList.add('hidden');
+        return;
+      }
+      startPanel.classList.add('hidden');
+      activePanel.classList.remove('hidden');
+
+      document.getElementById('active-player-label').textContent =
+        `[No.${activeRecord.entry_number}] ${activeRecord.participant_name} (${activeRecord.entry_id})`;
+      document.getElementById('active-max-val').textContent = activeRecord.max_value || '-';
+      document.getElementById('shot-val-1').textContent = activeRecord.shot1_value || '-';
+      document.getElementById('shot-val-2').textContent = activeRecord.shot2_value || '-';
+      document.getElementById('shot-val-3').textContent = activeRecord.shot3_value || '-';
+
+      const count = parseInt(activeRecord.attempt_count || '0', 10);
+      const shotInput = document.getElementById('input-shot-val');
+      const saveBtn = document.getElementById('btn-save-shot');
+      shotInput.disabled = count >= 3;
+      saveBtn.disabled = count >= 3;
+      shotInput.placeholder = count >= 3 ? '3回測定完了（確定を押してください）' : `${count + 1}回目の測定値（整数）`;
+    }
+
+    document.getElementById('btn-start-session').addEventListener('click', async () => {
+      const pid = document.getElementById('select-participant').value;
+      if (!pid || !currentEvent) return;
+      clearError();
+      try {
+        const res = await BeyApp.apiRequest('../api/shoot_power.php', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'start', event_id: currentEvent.event_id, participant_id: pid })
+        }, { busyMessage: '測定セッションを開始中...' });
+        activeRecord = res.record;
+        renderActivePanel();
+      } catch (err) {
+        showError(err);
+      }
+    });
+
+    document.getElementById('form-shot').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeRecord || !currentEvent) return;
+      const val = document.getElementById('input-shot-val').value;
+      const sendShot = async () => {
+        clearError();
+        try {
+          const res = await BeyApp.apiRequest('../api/shoot_power.php', {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'record_shot',
+              event_id: currentEvent.event_id,
+              entry_id: activeRecord.entry_id,
+              value: val
+            })
+          }, { busyMessage: '測定値をCSVへ保存中（完了まで次の測定はロック）...' });
+          activeRecord = res.record;
+          document.getElementById('input-shot-val').value = '';
+          renderActivePanel();
+        } catch (err) {
+          showError(err, sendShot);
+        }
+      };
+      await sendShot();
+    });
+
+    async function completeSession(entryId) {
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/shoot_power.php', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'complete', event_id: currentEvent.event_id, entry_id: entryId })
+        }, { busyMessage: '記録を確定・ランキング更新中...' });
+        activeRecord = null;
+        await loadState();
+      } catch (err) {
+        showError(err, () => completeSession(entryId));
+      }
+    }
+
+    async function cancelSession(entryId) {
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/shoot_power.php', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'cancel', event_id: currentEvent.event_id, entry_id: entryId })
+        }, { busyMessage: '測定を取消処理中...' });
+        activeRecord = null;
+        await loadState();
+      } catch (err) {
+        showError(err, () => cancelSession(entryId));
+      }
+    }
+
+    document.getElementById('btn-complete-session').addEventListener('click', () => {
+      if (activeRecord) completeSession(activeRecord.entry_id);
+    });
+    document.getElementById('btn-cancel-session').addEventListener('click', () => {
+      if (activeRecord && confirm('現在の測定を取り消しますか？')) cancelSession(activeRecord.entry_id);
+    });
+
+    (async () => {
+      await BeyApp.initScreenLock('shoot_power', (info, takeoverFn) => {
+        const modal = document.getElementById('lock-block-modal');
+        document.getElementById('lock-block-msg').textContent = info.error;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('btn-force-takeover').onclick = async () => {
+          await takeoverFn();
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          loadState();
+        };
+      });
+      await loadState();
+    })();
+  </script>
+</body>
+</html>

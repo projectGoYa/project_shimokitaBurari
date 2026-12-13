@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BEYBLADE X イベント管理システム</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-6">
+  <div class="max-w-3xl w-full space-y-6">
+    <header class="text-center space-y-2">
+      <div class="inline-block px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold tracking-wider">
+        BEYBLADE X EVENT SYSTEM
+      </div>
+      <h1 class="text-3xl font-black tracking-tight">イベント管理・サイネージシステム</h1>
+      <p id="current-event-banner" class="text-sm text-slate-400">開催中イベントを確認中...</p>
+    </header>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <a href="admin/index.html" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-blue-500 transition">
+        <div class="text-xs font-bold text-blue-400 mb-1">1画面限定（運営統制）</div>
+        <h2 class="text-xl font-bold mb-2">総合管理画面</h2>
+        <p class="text-sm text-slate-400">イベント作成・開始/一時停止/終了、参加者登録・論理削除・復元、過去イベント閲覧</p>
+      </a>
+
+      <a href="signage/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500 transition">
+        <div class="text-xs font-bold text-amber-400 mb-1">会場モニター表示</div>
+        <h2 class="text-xl font-bold mb-2">ランキングサイネージ</h2>
+        <p class="text-sm text-slate-400">TOP5ランキング（同点折りたたみ対応）・5分自動更新＋手動更新・測定中ライブ枠</p>
+      </a>
+
+      <a href="shoot_power/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-emerald-500 transition">
+        <div class="text-xs font-bold text-emerald-400 mb-1">別IP（別端末）複数同時利用可</div>
+        <h2 class="text-xl font-bold mb-2">シュートパワー測定画面</h2>
+        <p class="text-sm text-slate-400">最大3回測定・1投ごとCSV保存・未確定セッション復旧・ベイバトルパスBLE接続枠</p>
+      </a>
+
+      <a href="win_streak/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-rose-500 transition">
+        <div class="text-xs font-bold text-rose-400 mb-1">別IP（別端末）複数同時利用可</div>
+        <h2 class="text-xl font-bold mb-2">連勝バトル記録画面</h2>
+        <p class="text-sm text-slate-400">連勝数の登録・修正・論理削除・復元・同点折りたたみランキング</p>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    fetch('api/events.php?action=list')
+      .then(r => r.json())
+      .then(data => {
+        const el = document.getElementById('current-event-banner');
+        if (data.ok && data.current_event) {
+          const ev = data.current_event;
+          el.innerHTML = `現在の開催イベント: <span class="text-emerald-400 font-bold">${ev.event_name}</span> (${ev.event_date} / 状態: ${ev.status}) ｜ あなたのIP: <span class="font-mono">${data.client_ip}</span>`;
+        } else {
+          el.textContent = '現在開催中のイベントはありません。総合管理画面からイベントを作成・開始してください。';
+        }
+      })
+      .catch(() => {
+        document.getElementById('current-event-banner').textContent = 'PHPサーバーとの接続を確認してください（MAMP起動確認）。';
+      });
+  </script>
+</body>
+</html>
