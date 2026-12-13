@@ -7,7 +7,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
-  <!-- 同一IP重複ブロックモーダル -->
   <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
     <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
       <h2 class="text-xl font-bold text-rose-400">同一端末（同一IP）で既に開かれています</h2>
@@ -40,7 +39,6 @@
     </div>
 
     <div class="grid lg:grid-cols-5 gap-6">
-      <!-- 入力・履歴 -->
       <section class="lg:col-span-3 space-y-5 bg-slate-900 p-5 rounded-2xl border border-slate-800">
         <form id="form-add-streak" class="space-y-3">
           <h2 class="font-bold text-base">連勝記録の追加</h2>
@@ -71,7 +69,6 @@
         </div>
       </section>
 
-      <!-- ランキング（同点折りたたみ） -->
       <section class="lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
         <h2 class="font-bold text-base border-b border-slate-800 pb-2">連勝バトル TOP5（同点折りたたみ）</h2>
         <div id="ws-ranking-list" class="space-y-2.5"></div>
@@ -134,21 +131,24 @@
         const listEl = document.getElementById('records-list');
         listEl.innerHTML = wsData.records.map(r => {
           const del = r.is_deleted === 'true';
+          const safeName = BeyApp.escapeHtml(r.participant_name);
+          const safeNo = BeyApp.escapeHtml(r.entry_number);
+          const safeWins = BeyApp.escapeHtml(r.win_count);
           return `
             <div class="p-3 rounded-xl border ${del ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex items-center justify-between gap-2">
               <div>
                 <div class="text-sm font-bold">
-                  <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(r.entry_number)}</span>
-                  ${BeyApp.escapeHtml(r.participant_name)}
-                  <span class="ml-2 text-amber-300 font-mono">${BeyApp.escapeHtml(r.win_count)}連勝</span>
+                  <span class="text-sky-400 font-mono">No.${safeNo}</span>
+                  ${safeName}
+                  <span class="ml-2 text-amber-300 font-mono">${safeWins}連勝</span>
                 </div>
                 <div class="text-[11px] text-slate-400">${r.record_id} ｜ IP: ${BeyApp.escapeHtml(r.client_ip || '-')}</div>
               </div>
               <div class="flex gap-1.5 shrink-0">
-                ${!del ? `<button onclick="editStreak('${r.record_id}', ${r.win_count})" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs">修正</button>` : ''}
+                ${!del ? `<button type="button" onclick="editStreak('${r.record_id}', ${r.win_count})" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs">修正</button>` : ''}
                 ${del
-                  ? `<button onclick="toggleStreak('restore', '${r.record_id}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
-                  : `<button onclick="toggleStreak('delete', '${r.record_id}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">取消</button>`
+                  ? `<button type="button" onclick="toggleStreak('restore', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
+                  : `<button type="button" onclick="toggleStreak('delete', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">取消</button>`
                 }
               </div>
             </div>
@@ -180,7 +180,16 @@
       }
     }
 
-    async function toggleStreak(action, recordId) {
+    async function toggleStreak(action, recordId, entryNo, name, wins) {
+      if (action === 'delete') {
+        const ok = await BeyApp.confirmAction({
+          title: '連勝記録の削除確認',
+          message: `[No.${entryNo}] ${name} さんの記録（${wins}連勝）を削除（取消）しますか？`,
+          okText: '削除する',
+          badgeText: '連勝記録削除確認'
+        });
+        if (!ok) return;
+      }
       clearError();
       try {
         await BeyApp.apiRequest('../api/win_streak.php', {
@@ -189,7 +198,7 @@
         }, { busyMessage: '連勝記録を更新中...' });
         await loadState();
       } catch (err) {
-        showError(err, () => toggleStreak(action, recordId));
+        showError(err, () => toggleStreak(action, recordId, entryNo, name, wins));
       }
     }
 

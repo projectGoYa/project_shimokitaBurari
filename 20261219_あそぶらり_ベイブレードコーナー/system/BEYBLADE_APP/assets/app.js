@@ -29,6 +29,90 @@ const BeyApp = (() => {
     return el;
   }
 
+  function ensureConfirmModal() {
+    let modal = document.getElementById('bey-confirm-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'bey-confirm-modal';
+      modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4';
+      modal.innerHTML = `
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+          <div id="bey-confirm-badge" class="inline-block px-2.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs font-bold">
+            操作確認
+          </div>
+          <h3 id="bey-confirm-title" class="text-xl font-black text-white">本当に削除しますか？</h3>
+          <p id="bey-confirm-message" class="text-sm text-slate-300 whitespace-pre-line"></p>
+          <div class="flex justify-end gap-3 pt-2">
+            <button id="bey-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-slate-200">
+              キャンセル
+            </button>
+            <button id="bey-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white">
+              削除する
+            </button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+    return modal;
+  }
+
+  function confirmAction(options = {}) {
+    if (!canOpenPopup()) {
+      return Promise.resolve(false);
+    }
+    const {
+      title = '削除の確認',
+      message = 'このデータを削除しますか？',
+      okText = '削除する',
+      cancelText = 'キャンセル',
+      badgeText = '削除確認',
+      danger = true
+    } = options;
+
+    return new Promise((resolve) => {
+      const modal = ensureConfirmModal();
+      const titleEl = document.getElementById('bey-confirm-title');
+      const msgEl = document.getElementById('bey-confirm-message');
+      const badgeEl = document.getElementById('bey-confirm-badge');
+      const okBtn = document.getElementById('bey-confirm-ok');
+      const cancelBtn = document.getElementById('bey-confirm-cancel');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      badgeEl.textContent = badgeText;
+      okBtn.textContent = okText;
+      cancelBtn.textContent = cancelText;
+
+      okBtn.className = danger
+        ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white'
+        : 'px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white';
+
+      const cleanup = (result) => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        resolve(result);
+      };
+
+      const onOk = () => cleanup(true);
+      const onCancel = () => cleanup(false);
+      const onBackdrop = (e) => {
+        if (e.target === modal) cleanup(false);
+      };
+
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      okBtn.focus();
+    });
+  }
+
   function setBusy(busy, message = 'CSV保存・通信処理中...') {
     isBusy = busy;
     const overlay = ensureLockOverlay();
@@ -73,10 +157,6 @@ const BeyApp = (() => {
             const err = new Error(data.error || `HTTPエラー (${res.status})`);
             err.payload = data;
             err.status = res.status;
-            // 400/403/404/409 は業務エラーなのでリトライ不要
-            if (res.status >= 400 && res.status < 500) {
-              throw err;
-            }
             throw err;
           }
           return data;
@@ -157,7 +237,7 @@ const BeyApp = (() => {
       return;
     }
 
-    container.innerHTML = groups.map((g, idx) => {
+    container.innerHTML = groups.map((g) => {
       const rankBadgeColor =
         g.rank === 1 ? 'bg-amber-400 text-slate-950' :
         g.rank === 2 ? 'bg-slate-300 text-slate-900' :
@@ -222,6 +302,7 @@ const BeyApp = (() => {
   return {
     apiRequest,
     initScreenLock,
+    confirmAction,
     canOpenPopup,
     escapeHtml,
     renderRankingGroups,

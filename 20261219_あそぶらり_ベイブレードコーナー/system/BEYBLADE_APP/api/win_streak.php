@@ -31,7 +31,8 @@ try {
             'event_id' => $eventId,
             'client_ip' => $clientIp,
             'records' => array_reverse($listRows),
-            'ranking_groups' => $rankingGroups
+            'ranking_groups' => $rankingGroups,
+            'activity' => getEventActivityMeta($eventId)
         ]);
     }
 
@@ -84,7 +85,8 @@ try {
 
                 $rows[] = $newRow;
                 writeCsvAtomic($csvFile, 'win_streak', $rows);
-                jsonResponse(true, ['record' => $newRow]);
+                touchEventActivity($eventId);
+                jsonResponse(true, ['record' => $newRow, 'activity' => getEventActivityMeta($eventId)]);
             }
 
             case 'edit': {
@@ -109,7 +111,8 @@ try {
                     jsonResponse(false, ['error' => '対象の連勝記録が見つかりません。'], 404);
                 }
                 writeCsvAtomic($csvFile, 'win_streak', $rows);
-                jsonResponse(true, ['record' => $updated]);
+                touchEventActivity($eventId);
+                jsonResponse(true, ['record' => $updated, 'activity' => getEventActivityMeta($eventId)]);
             }
 
             case 'delete':
@@ -136,7 +139,8 @@ try {
                     jsonResponse(false, ['error' => '対象の連勝記録が見つかりません。'], 404);
                 }
                 writeCsvAtomic($csvFile, 'win_streak', $rows);
-                jsonResponse(true, ['record' => $updated]);
+                touchEventActivity($eventId);
+                jsonResponse(true, ['record' => $updated, 'activity' => getEventActivityMeta($eventId)]);
             }
 
             default:

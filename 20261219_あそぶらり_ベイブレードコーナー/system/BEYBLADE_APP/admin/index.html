@@ -7,7 +7,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
-  <!-- 多重起動ブロックモーダル -->
   <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
     <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
       <h2 class="text-xl font-bold text-rose-400">総合管理画面は既に開かれています</h2>
@@ -33,14 +32,12 @@
       <div id="status-toast" class="text-sm text-emerald-400 font-semibold"></div>
     </header>
 
-    <!-- エラー＋手動再試行バナー -->
     <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
       <div id="error-text" class="text-sm text-rose-200"></div>
       <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
     </div>
 
     <div class="grid lg:grid-cols-3 gap-6">
-      <!-- イベント作成・一覧 -->
       <section class="lg:col-span-1 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
         <h2 class="font-bold text-lg border-b border-slate-800 pb-2">新規イベント作成</h2>
         <form id="form-create-event" class="space-y-3">
@@ -62,7 +59,7 @@
           </div>
           <label class="flex items-center gap-2 text-xs text-slate-300">
             <input type="checkbox" name="auto_start" checked class="rounded">
-            作成と同時に開催中（現在イベント）にする
+            作成と同時にメイン（開催中）にする
           </label>
           <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold text-sm">
             イベントを作成
@@ -70,12 +67,14 @@
         </form>
 
         <div class="pt-4 border-t border-slate-800 space-y-2">
-          <h3 class="font-bold text-sm text-slate-300">イベント一覧</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm text-slate-300">イベント一覧</h3>
+            <span class="text-[11px] text-slate-500">クリックで選択</span>
+          </div>
           <div id="event-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
         </div>
       </section>
 
-      <!-- 選択中イベントの参加者管理 -->
       <section class="lg:col-span-2 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div>
@@ -126,6 +125,7 @@
   <script src="../assets/app.js"></script>
   <script>
     let selectedEventId = '';
+    let eventsCache = [];
     let lastRetryFn = null;
 
     function showToast(msg) {
@@ -154,30 +154,39 @@
       clearError();
       try {
         const data = await BeyApp.apiRequest('../api/events.php?action=list', {}, { lockUi: false });
+        eventsCache = data.events || [];
         const listEl = document.getElementById('event-list');
         if (!selectedEventId && data.current_event) {
           selectedEventId = data.current_event.event_id;
-        } else if (!selectedEventId && data.events.length > 0) {
-          selectedEventId = data.events[data.events.length - 1].event_id;
+        } else if (!selectedEventId && eventsCache.length > 0) {
+          selectedEventId = eventsCache[eventsCache.length - 1].event_id;
         }
 
-        listEl.innerHTML = data.events.slice().reverse().map(ev => {
+        listEl.innerHTML = eventsCache.slice().reverse().map(ev => {
           const isSel = ev.event_id === selectedEventId;
-          const badge = ev.is_current === 'true'
-            ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500/20 text-emerald-300 font-bold">現在イベント</span>'
-            : `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-700 text-slate-300">${ev.status}</span>`;
+          const isMain = ev.is_current === 'true';
+          const mainBadge = isMain
+            ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500/20 text-emerald-300 font-bold">メイン</span>'
+            : '';
+          const statusBadge = `<span class="px-1.5 py-0.5 text-[10px] rounded ${ev.status === 'active' ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-700 text-slate-300'}">${ev.status}</span>`;
+
           return `
-            <button onclick="selectEvent('${ev.event_id}')" class="w-full text-left p-3 rounded-xl border ${isSel ? 'border-blue-500 bg-slate-800' : 'border-slate-800 bg-slate-950/60 hover:bg-slate-800/50'}">
+            <div onclick="selectEvent('${ev.event_id}')" class="cursor-pointer p-3 rounded-xl border ${isSel ? 'border-blue-500 bg-slate-800' : 'border-slate-800 bg-slate-950/60 hover:bg-slate-800/50'} space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-sm truncate">${BeyApp.escapeHtml(ev.event_name)}</span>
-                ${badge}
+                <div class="flex items-center gap-1 shrink-0">${mainBadge}${statusBadge}</div>
               </div>
-              <div class="text-xs text-slate-400 mt-1">${BeyApp.escapeHtml(ev.event_date)} ｜ ${BeyApp.escapeHtml(ev.venue || '会場未設定')}</div>
-            </button>
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs text-slate-400 truncate">${BeyApp.escapeHtml(ev.event_date)} ｜ ${BeyApp.escapeHtml(ev.venue || '会場未設定')}</div>
+                ${(!isMain && ev.status !== 'finished')
+                  ? `<button type="button" onclick="event.stopPropagation(); setMainEvent('${ev.event_id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white shrink-0">メインにする</button>`
+                  : ''}
+              </div>
+            </div>
           `;
         }).join('') || '<p class="text-xs text-slate-500">イベントがありません</p>';
 
-        const currentObj = data.events.find(e => e.event_id === selectedEventId);
+        const currentObj = eventsCache.find(e => e.event_id === selectedEventId);
         renderSelectedEvent(currentObj);
         if (currentObj) {
           await loadParticipants();
@@ -192,6 +201,21 @@
       loadEvents();
     }
 
+    async function setMainEvent(eventId) {
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/events.php', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'set_main', event_id: eventId })
+        }, { busyMessage: 'メインイベントを切り替え中...' });
+        selectedEventId = eventId;
+        showToast('メインイベントを切り替えました');
+        await loadEvents();
+      } catch (err) {
+        showError(err, () => setMainEvent(eventId));
+      }
+    }
+
     function renderSelectedEvent(ev) {
       const titleEl = document.getElementById('selected-event-title');
       const metaEl = document.getElementById('selected-event-meta');
@@ -202,12 +226,16 @@
         ctrlEl.innerHTML = '';
         return;
       }
-      titleEl.textContent = `${ev.event_name} (${ev.event_id})`;
+      const mainLabel = ev.is_current === 'true' ? '【メイン】' : '';
+      titleEl.textContent = `${mainLabel}${ev.event_name} (${ev.event_id})`;
       metaEl.textContent = `開催日: ${ev.event_date} / 場所: ${ev.venue || '-'} / 状態: ${ev.status} / バックアップ: ${ev.backup_created === 'true' ? '作成済' : '未作成'}`;
 
       let btns = '';
+      if (ev.is_current !== 'true' && ev.status !== 'finished') {
+        btns += `<button onclick="setMainEvent('${ev.event_id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">このイベントをメインにする</button>`;
+      }
       if (ev.status !== 'active') {
-        btns += `<button onclick="changeStatus('active')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">開始 / 再開</button>`;
+        btns += `<button onclick="changeStatus('active')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold">開始 / 再開</button>`;
       }
       if (ev.status === 'active') {
         btns += `<button onclick="changeStatus('paused')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold">一時停止</button>`;
@@ -219,7 +247,15 @@
     }
 
     async function changeStatus(status) {
-      if (status === 'finished' && !confirm('イベントを終了し、CSV一式をバックアップしますか？')) return;
+      if (status === 'finished') {
+        const ok = await BeyApp.confirmAction({
+          title: 'イベント終了の確認',
+          message: 'このイベントを終了し、CSV一式をバックアップしますか？',
+          okText: '終了してバックアップ',
+          badgeText: 'イベント終了確認'
+        });
+        if (!ok) return;
+      }
       clearError();
       try {
         await BeyApp.apiRequest('../api/events.php', {
@@ -241,16 +277,18 @@
         const tbody = document.getElementById('participants-tbody');
         tbody.innerHTML = data.participants.map(p => {
           const deleted = p.is_deleted === 'true';
+          const safeName = BeyApp.escapeHtml(p.name);
+          const safeNo = BeyApp.escapeHtml(p.entry_number);
           return `
             <tr class="${deleted ? 'opacity-50 bg-rose-950/20' : ''}">
-              <td class="py-2.5 px-3 font-mono font-bold text-sky-400">${BeyApp.escapeHtml(p.entry_number)}</td>
-              <td class="py-2.5 px-3 font-semibold">${BeyApp.escapeHtml(p.name)}</td>
+              <td class="py-2.5 px-3 font-mono font-bold text-sky-400">${safeNo}</td>
+              <td class="py-2.5 px-3 font-semibold">${safeName}</td>
               <td class="py-2.5 px-3 font-mono text-xs text-slate-400">${BeyApp.escapeHtml(p.participant_id)}</td>
               <td class="py-2.5 px-3 text-xs">${deleted ? '<span class="text-rose-400">削除済</span>' : '<span class="text-emerald-400">有効</span>'}</td>
               <td class="py-2.5 px-3 text-right">
                 ${deleted
-                  ? `<button onclick="toggleParticipant('restore', '${p.participant_id}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
-                  : `<button onclick="toggleParticipant('delete', '${p.participant_id}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">論理削除</button>`
+                  ? `<button onclick="toggleParticipant('restore', '${p.participant_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
+                  : `<button onclick="toggleParticipant('delete', '${p.participant_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">論理削除</button>`
                 }
               </td>
             </tr>
@@ -261,7 +299,16 @@
       }
     }
 
-    async function toggleParticipant(action, pid) {
+    async function toggleParticipant(action, pid, entryNo, name) {
+      if (action === 'delete') {
+        const ok = await BeyApp.confirmAction({
+          title: '参加者の論理削除確認',
+          message: `[No.${entryNo}] ${name} さんを論理削除しますか？\n（後から一覧から復元できます）`,
+          okText: '論理削除する',
+          badgeText: '参加者削除確認'
+        });
+        if (!ok) return;
+      }
       clearError();
       try {
         await BeyApp.apiRequest('../api/participants.php', {
@@ -271,7 +318,7 @@
         showToast(action === 'delete' ? '論理削除しました' : '復元しました');
         await loadParticipants();
       } catch (err) {
-        showError(err, () => toggleParticipant(action, pid));
+        showError(err, () => toggleParticipant(action, pid, entryNo, name));
       }
     }
 

@@ -22,7 +22,8 @@ const CSV_SCHEMAS = [
         'entry_id', 'participant_id', 'entry_number', 'participant_name',
         'session_id', 'client_ip', 'status',
         'shot1_value', 'shot1_at', 'shot2_value', 'shot2_at', 'shot3_value', 'shot3_at',
-        'attempt_count', 'max_value', 'started_at', 'completed_at', 'updated_at'
+        'attempt_count', 'max_value', 'started_at', 'completed_at', 'updated_at',
+        'is_deleted', 'deleted_at'
     ],
     'win_streak' => [
         'record_id', 'participant_id', 'entry_number', 'participant_name',
@@ -160,6 +161,7 @@ function validateRowTypes(string $schemaKey, array $row, int $lineNum): void {
     $boolFields = [
         'events'       => ['is_current', 'backup_created'],
         'participants' => ['is_deleted'],
+        'shoot_power'  => ['is_deleted'],
         'win_streak'   => ['is_deleted']
     ];
 
@@ -294,9 +296,144 @@ function eventCsvPath(string $eventId, string $fileName): string {
     return EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . $fileName;
 }
 
-/**
- * 同点同順位・TOP5（5位同点全表示）・同点グループ化ランキング生成
- */
+function getExactTargets(string $eventId): array {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
+    $file = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . 'exact_targets.json';
+    if (!file_exists($file)) {
+        return [];
+    }
+    $decoded = json_decode((string)file_get_contents($file), true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+    $out = [];
+    foreach ($decoded as $v) {
+        if (is_int($v) || (is_string($v) && preg_match('/^\d+$/', trim($v)))) {
+            $num = (int)$v;
+            if ($num > 0 && !in_array($num, $out, true)) {
+                $out[] = $num;
+            }
+        }
+    }
+    sort($out, SORT_NUMERIC);
+    return $out;
+}
+
+function saveExactTargets(string $eventId, array $targets): array {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
+    $dir = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId;
+    if (!is_dir($dir)) {
+        mkdir($dir, 0777, true);
+    }
+    $clean = [];
+    foreach ($targets as $v) {
+        $s = trim((string)$v);
+        if ($s !== '' && preg_match('/^\d+$/', $s)) {
+            $num = (int)$s;
+            if ($num > 0 && !in_array($num, $clean, true)) {
+                $clean[] = $num;
+            }
+        }
+    }
+    sort($clean, SORT_NUMERIC);
+    $file = $dir . DIRECTORY_SEPARATOR . 'exact_targets.json';
+    file_put_contents($file, json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    touchEventActivity($eventId);
+    return $clean;
+}
+
+function findExactMatches(array $spRows, array $targets): array {
+    if (empty($targets)) {
+        return [];
+    }
+    $targetSet = array_flip($targets);
+    $matches = [];
+    foreach ($spRows as $r) {
+        if (($r['is_deleted'] ?? 'false') === 'true') {
+            continue;
+        }
+        $status = (string)($r['status'] ?? '');
+        if ($status === 'cancelled') {
+            continue;
+        }
+        $matchedShots = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $raw = trim((string)($r["shot{$i}_value"] ?? ''));
+            if ($raw !== '' && preg_match('/^\d+$/', $raw)) {
+                $val = (int)$raw;
+                if (isset($targetSet[$val])) {
+                    $matchedShots[] = [
+                        'shot_number' => $i,
+                        'value' => $val,
+                        'is_provisional' => ($status !== 'completed')
+                    ];
+                }
+            }
+        }
+        if (!empty($matchedShots)) {
+            $item = $r;
+            $item['matched_shots'] = $matchedShots;
+            $item['matched_values'] = array_values(array_unique(array_map(static fn($m) => $m['value'], $matchedShots)));
+            $matches[] = $item;
+        }
+    }
+    usort($matches, static function (array $a, array $b): int {
+        $ta = strtotime((string)($a['completed_at'] ?: ($a['updated_at'] ?: ($a['started_at'] ?? '')))) ?: 0;
+        $tb = strtotime((string)($b['completed_at'] ?: ($b['updated_at'] ?: ($b['started_at'] ?? '')))) ?: 0;
+        if ($tb !== $ta) {
+            return $tb <=> $ta;
+        }
+        return strcmp((string)($b['entry_id'] ?? ''), (string)($a['entry_id'] ?? ''));
+    });
+    return $matches;
+}
+
+function touchEventActivity(string $eventId): void {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
+    if ($safeId === '') {
+        return;
+    }
+    $dir = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId;
+    if (!is_dir($dir)) {
+        mkdir($dir, 0777, true);
+    }
+    $versionFile = $dir . DIRECTORY_SEPARATOR . 'activity_version.json';
+    $currentVersion = 0;
+    if (file_exists($versionFile)) {
+        $decoded = json_decode((string)file_get_contents($versionFile), true);
+        if (is_array($decoded) && isset($decoded['version'])) {
+            $currentVersion = (int)$decoded['version'];
+        }
+    }
+    $nextVersion = $currentVersion + 1;
+    $payload = [
+        'version' => $nextVersion,
+        'updated_at' => nowIso(),
+        'microtime' => microtime(true)
+    ];
+    file_put_contents($versionFile, json_encode($payload, JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
+function getEventActivityMeta(string $eventId): array {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
+    if ($safeId === '') {
+        return ['version' => 0, 'updated_at' => '', 'microtime' => 0];
+    }
+    $versionFile = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . 'activity_version.json';
+    if (!file_exists($versionFile)) {
+        return ['version' => 0, 'updated_at' => '', 'microtime' => 0];
+    }
+    $decoded = json_decode((string)file_get_contents($versionFile), true);
+    if (!is_array($decoded)) {
+        return ['version' => 0, 'updated_at' => '', 'microtime' => 0];
+    }
+    return [
+        'version' => (int)($decoded['version'] ?? 0),
+        'updated_at' => (string)($decoded['updated_at'] ?? ''),
+        'microtime' => (float)($decoded['microtime'] ?? 0)
+    ];
+}
+
 function buildGroupedRanking(array $records, string $scoreField): array {
     usort($records, static function (array $a, array $b) use ($scoreField): int {
         return ((int)$b[$scoreField]) <=> ((int)$a[$scoreField]);

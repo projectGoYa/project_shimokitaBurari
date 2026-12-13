@@ -10,7 +10,7 @@
   <div class="max-w-3xl w-full space-y-6">
     <header class="text-center space-y-2">
       <div class="inline-block px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold tracking-wider">
-        BEYBLADE X EVENT SYSTEM
+        BEYBLADE X EVENT SYSTEM v6
       </div>
       <h1 class="text-3xl font-black tracking-tight">イベント管理・サイネージシステム</h1>
       <p id="current-event-banner" class="text-sm text-slate-400">開催中イベントを確認中...</p>
@@ -20,25 +20,25 @@
       <a href="admin/index.html" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-blue-500 transition">
         <div class="text-xs font-bold text-blue-400 mb-1">1画面限定（運営統制）</div>
         <h2 class="text-xl font-bold mb-2">総合管理画面</h2>
-        <p class="text-sm text-slate-400">イベント作成・開始/一時停止/終了、参加者受付（名前入力のみ・No.自動採番）・論理削除・復元</p>
+        <p class="text-sm text-slate-400">イベント作成・メイン切替・開始/一時停止/終了、参加者受付（名前入力のみ・No.自動採番）・確認ポップアップ付き論理削除/復元</p>
       </a>
 
       <a href="signage/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500 transition">
         <div class="text-xs font-bold text-amber-400 mb-1">会場モニター表示</div>
         <h2 class="text-xl font-bold mb-2">ランキングサイネージ</h2>
-        <p class="text-sm text-slate-400">TOP5ランキング（同点折りたたみ対応）・5分自動更新＋手動更新・測定中ライブ枠（最新1件）</p>
+        <p class="text-sm text-slate-400">TOP5ランキング（同点折りたたみ）・ピッタリ賞達成者表示・更新検知リアルタイム反映・測定中ライブ枠（最新1件）</p>
       </a>
 
       <a href="shoot_power/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-emerald-500 transition">
         <div class="text-xs font-bold text-emerald-400 mb-1">別IP（別端末）複数同時利用可</div>
         <h2 class="text-xl font-bold mb-2">シュートパワー測定画面</h2>
-        <p class="text-sm text-slate-400">最大3回測定・1投ごとCSV保存・未確定セッション復旧・ベイバトルパスBLE接続枠</p>
+        <p class="text-sm text-slate-400">最大3回測定・1投ごとCSV保存・ピッタリ賞目標値設定（複数可）・記録削除（確認ポップアップ付）</p>
       </a>
 
       <a href="win_streak/index.html" target="_blank" class="block p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-rose-500 transition">
         <div class="text-xs font-bold text-rose-400 mb-1">別IP（別端末）複数同時利用可</div>
         <h2 class="text-xl font-bold mb-2">連勝バトル記録画面</h2>
-        <p class="text-sm text-slate-400">連勝数の登録・修正・論理削除・復元・同点折りたたみランキング</p>
+        <p class="text-sm text-slate-400">連勝数の登録・修正・確認ポップアップ付き論理削除/復元・同点折りたたみランキング</p>
       </a>
     </div>
   </div>
@@ -50,9 +50,9 @@
         const el = document.getElementById('current-event-banner');
         if (data.ok && data.current_event) {
           const ev = data.current_event;
-          el.innerHTML = `現在の開催イベント: <span class="text-emerald-400 font-bold">${ev.event_name}</span> (${ev.event_date} / 状態: ${ev.status}) ｜ あなたのIP: <span class="font-mono">${data.client_ip}</span>`;
+          el.innerHTML = `現在のメインイベント: <span class="text-emerald-400 font-bold">${ev.event_name}</span> (${ev.event_date} / 状態: ${ev.status}) ｜ あなたのIP: <span class="font-mono">${data.client_ip}</span>`;
         } else {
-          el.textContent = '現在開催中のイベントはありません。総合管理画面からイベントを作成・開始してください。';
+          el.textContent = '現在メイン（開催中）のイベントはありません。総合管理画面からイベントを作成・メイン設定してください。';
         }
       })
       .catch(() => {

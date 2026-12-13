@@ -44,7 +44,7 @@
     </div>
   </div>
 
-  <div class="max-w-5xl mx-auto p-6 space-y-6">
+  <div class="max-w-6xl mx-auto p-6 space-y-6">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
         <div class="flex items-center gap-2">
@@ -62,10 +62,8 @@
       <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
     </div>
 
-    <div class="grid lg:grid-cols-5 gap-6">
-      <!-- 測定操作パネル -->
-      <section class="lg:col-span-3 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
-        <!-- BLE接続確認エリア -->
+    <div class="grid lg:grid-cols-12 gap-6">
+      <section class="lg:col-span-7 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
         <div class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="text-xs text-slate-400">ベイバトルパス接続状態</div>
@@ -76,8 +74,21 @@
           </button>
         </div>
 
-        <!-- 新規セッション開始 -->
-        <div id="start-panel" class="space-y-3">
+        <div class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-sm text-amber-300">ピッタリ賞 目標値設定（複数指定可・サイネージ連動）</h2>
+            <span class="text-[11px] text-slate-400">例: 12345, 20000</span>
+          </div>
+          <form id="form-exact-targets" class="flex gap-2">
+            <input type="text" id="input-exact-targets" placeholder="好きな整数をカンマ/スペース区切りで複数入力可能" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono font-bold">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0">
+              ピッタリ賞を保存
+            </button>
+          </form>
+          <div id="exact-targets-chips" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
+        <div id="start-panel" class="space-y-3 border-t border-slate-800 pt-4">
           <h2 class="font-bold text-base">1. 参加者を選択して測定開始</h2>
           <div class="flex gap-2">
             <select id="select-participant" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"></select>
@@ -124,21 +135,41 @@
             </button>
           </form>
 
-          <div class="flex gap-3 pt-2">
-            <button id="btn-complete-session" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+          <div class="flex flex-wrap gap-2.5 pt-2">
+            <button id="btn-complete-session" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
               記録を確定する（ランキング反映）
             </button>
-            <button id="btn-cancel-session" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold">
+            <button id="btn-cancel-session" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-amber-700 text-xs font-bold">
               測定取消
+            </button>
+            <button id="btn-delete-active-session" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold">
+              記録削除
             </button>
           </div>
         </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm text-slate-300">測定記録一覧（削除・復元）</h3>
+            <label class="flex items-center gap-1.5 text-xs text-slate-400">
+              <input type="checkbox" id="chk-show-deleted">
+              削除済も表示
+            </label>
+          </div>
+          <div id="sp-records-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+        </div>
       </section>
 
-      <!-- ランキング（同点折りたたみ） -->
-      <section class="lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
-        <h2 class="font-bold text-base border-b border-slate-800 pb-2">シュートパワー TOP5（同点折りたたみ）</h2>
-        <div id="sp-ranking-list" class="space-y-2.5"></div>
+      <section class="lg:col-span-5 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
+        <div class="space-y-2.5">
+          <h2 class="font-bold text-base border-b border-slate-800 pb-2 text-amber-300">ピッタリ賞 達成者</h2>
+          <div id="sp-exact-matches-list" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2.5">
+          <h2 class="font-bold text-base border-b border-slate-800 pb-2">シュートパワー TOP5（同点折りたたみ）</h2>
+          <div id="sp-ranking-list" class="space-y-2.5"></div>
+        </div>
       </section>
     </div>
   </div>
@@ -182,6 +213,44 @@
       }
     });
 
+    function renderExactTargets(targets) {
+      const list = Array.isArray(targets) ? targets : [];
+      document.getElementById('input-exact-targets').value = list.join(', ');
+      const chipsEl = document.getElementById('exact-targets-chips');
+      if (list.length === 0) {
+        chipsEl.innerHTML = '<span class="text-xs text-slate-500">ピッタリ賞の数値は未設定です</span>';
+        return;
+      }
+      chipsEl.innerHTML = list.map(num =>
+        `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-mono font-bold text-xs">🎯 ${BeyApp.escapeHtml(num)}</span>`
+      ).join('');
+    }
+
+    function renderExactMatches(matches) {
+      const container = document.getElementById('sp-exact-matches-list');
+      if (!matches || matches.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center bg-slate-800/50 rounded-xl">ピッタリ賞達成者はまだいません</div>';
+        return;
+      }
+      container.innerHTML = matches.map(m => {
+        const shotsText = (m.matched_shots || []).map(s =>
+          `${s.shot_number}投目: ${s.value}${s.is_provisional ? '（測定中）' : ''}`
+        ).join(' / ');
+        return `
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold">
+                <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
+                ${BeyApp.escapeHtml(m.participant_name)}
+              </div>
+              <div class="text-xs text-amber-200 font-mono mt-0.5">🎯 ${BeyApp.escapeHtml(shotsText)}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs shrink-0">ピッタリ!</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function loadState() {
       clearError();
       try {
@@ -196,9 +265,10 @@
         document.getElementById('event-header-info').innerHTML =
           `<div class="font-bold text-white">${BeyApp.escapeHtml(currentEvent.event_name)}</div><div>${currentEvent.event_date} / ${currentEvent.status}</div>`;
 
+        const inc = document.getElementById('chk-show-deleted').checked ? '1' : '0';
         const [pData, spData] = await Promise.all([
           BeyApp.apiRequest(`../api/participants.php?action=list&event_id=${encodeURIComponent(currentEvent.event_id)}`, {}, { lockUi: false }),
-          BeyApp.apiRequest(`../api/shoot_power.php?action=list&event_id=${encodeURIComponent(currentEvent.event_id)}`, {}, { lockUi: false })
+          BeyApp.apiRequest(`../api/shoot_power.php?action=list&event_id=${encodeURIComponent(currentEvent.event_id)}&include_deleted=${inc}`, {}, { lockUi: false })
         ]);
 
         const sel = document.getElementById('select-participant');
@@ -206,12 +276,41 @@
           `<option value="${BeyApp.escapeHtml(p.participant_id)}">[No.${BeyApp.escapeHtml(p.entry_number)}] ${BeyApp.escapeHtml(p.name)}</option>`
         ).join('') || '<option value="">参加者が未登録です</option>';
 
+        renderExactTargets(spData.exact_targets);
+        renderExactMatches(spData.exact_matches);
         BeyApp.renderRankingGroups(
           document.getElementById('sp-ranking-list'),
           spData.ranking_groups,
           'SP',
           'shoot_power'
         );
+
+        const listEl = document.getElementById('sp-records-list');
+        listEl.innerHTML = spData.records.map(r => {
+          const isDel = r.is_deleted === 'true';
+          const shotsSummary = [r.shot1_value, r.shot2_value, r.shot3_value].filter(Boolean).join(' / ') || '-';
+          const safeName = BeyApp.escapeHtml(r.participant_name);
+          const safeNo = BeyApp.escapeHtml(r.entry_number);
+          return `
+            <div class="p-3 rounded-xl border ${isDel ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">
+                  <span class="text-sky-400 font-mono">No.${safeNo}</span>
+                  ${safeName}
+                  <span class="ml-2 text-amber-300 font-mono">MAX: ${BeyApp.escapeHtml(r.max_value || '-')}</span>
+                  <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">${BeyApp.escapeHtml(r.status)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">${r.entry_id} ｜ 投球: ${BeyApp.escapeHtml(shotsSummary)}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                ${isDel
+                  ? `<button type="button" onclick="toggleSpDelete('restore', '${r.entry_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
+                  : `<button type="button" onclick="toggleSpDelete('delete', '${r.entry_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">削除</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('') || '<p class="text-xs text-slate-500 py-4 text-center">測定記録がありません</p>';
 
         activeRecord = spData.my_in_progress;
 
@@ -227,6 +326,32 @@
         showError(err, loadState);
       }
     }
+
+    document.getElementById('form-exact-targets').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentEvent) return;
+      const raw = document.getElementById('input-exact-targets').value;
+      const tokens = raw.split(/[,、\s]+/).map(s => s.trim()).filter(Boolean);
+      const invalid = tokens.filter(t => !/^\d+$/.test(t) || parseInt(t, 10) <= 0);
+      if (invalid.length > 0) {
+        showError(new Error(`ピッタリ賞には1以上の半角整数を指定してください（不正な入力: ${invalid.join(', ')}）`));
+        return;
+      }
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/shoot_power.php', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'set_exact_targets',
+            event_id: currentEvent.event_id,
+            targets: tokens
+          })
+        }, { busyMessage: 'ピッタリ賞目標値を保存中...' });
+        await loadState();
+      } catch (err) {
+        showError(err);
+      }
+    });
 
     function openRecoveryModal(rec) {
       if (!BeyApp.canOpenPopup()) return;
@@ -352,12 +477,51 @@
       }
     }
 
+    async function toggleSpDelete(action, entryId, entryNo, name) {
+      if (action === 'delete') {
+        const ok = await BeyApp.confirmAction({
+          title: 'シュートパワー記録の削除確認',
+          message: `[No.${entryNo}] ${name} さんの測定記録（${entryId}）を削除しますか？`,
+          okText: '削除する',
+          badgeText: '測定記録削除確認'
+        });
+        if (!ok) return;
+      }
+      clearError();
+      try {
+        await BeyApp.apiRequest('../api/shoot_power.php', {
+          method: 'POST',
+          body: JSON.stringify({ action, event_id: currentEvent.event_id, entry_id: entryId })
+        }, { busyMessage: '測定記録を更新中...' });
+        if (activeRecord && activeRecord.entry_id === entryId && action === 'delete') {
+          activeRecord = null;
+        }
+        await loadState();
+      } catch (err) {
+        showError(err, () => toggleSpDelete(action, entryId, entryNo, name));
+      }
+    }
+
     document.getElementById('btn-complete-session').addEventListener('click', () => {
       if (activeRecord) completeSession(activeRecord.entry_id);
     });
-    document.getElementById('btn-cancel-session').addEventListener('click', () => {
-      if (activeRecord && confirm('現在の測定を取り消しますか？')) cancelSession(activeRecord.entry_id);
+    document.getElementById('btn-cancel-session').addEventListener('click', async () => {
+      if (!activeRecord) return;
+      const ok = await BeyApp.confirmAction({
+        title: '測定取消の確認',
+        message: '現在の測定セッションを取り消しますか？',
+        okText: '取消する',
+        badgeText: '測定取消確認'
+      });
+      if (ok) cancelSession(activeRecord.entry_id);
     });
+    document.getElementById('btn-delete-active-session').addEventListener('click', () => {
+      if (activeRecord) {
+        toggleSpDelete('delete', activeRecord.entry_id, activeRecord.entry_number, activeRecord.participant_name);
+      }
+    });
+
+    document.getElementById('chk-show-deleted').addEventListener('change', loadState);
 
     (async () => {
       await BeyApp.initScreenLock('shoot_power', (info, takeoverFn) => {

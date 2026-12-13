@@ -86,11 +86,56 @@ try {
                 writeCsvAtomic(eventCsvPath($eventId, 'participants.csv'), 'participants', []);
                 writeCsvAtomic(eventCsvPath($eventId, 'shoot_power.csv'), 'shoot_power', []);
                 writeCsvAtomic(eventCsvPath($eventId, 'win_streak.csv'), 'win_streak', []);
+                saveExactTargets($eventId, []);
+                touchEventActivity($eventId);
 
                 $events[] = $newEvent;
                 writeCsvAtomic(EVENTS_CSV, 'events', $events);
 
                 jsonResponse(true, ['event' => $newEvent]);
+            }
+
+            case 'set_main': {
+                $eventId = trim((string)($input['event_id'] ?? ''));
+                if ($eventId === '') {
+                    jsonResponse(false, ['error' => 'イベントIDが指定されていません。'], 400);
+                }
+
+                $now = nowIso();
+                $updated = null;
+                foreach ($events as &$ev) {
+                    if ($ev['event_id'] === $eventId) {
+                        if ($ev['status'] === 'finished') {
+                            jsonResponse(false, ['error' => '終了済みイベントはメインに設定できません（開始/再開してください）。'], 400);
+                        }
+                        foreach ($events as &$other) {
+                            $other['is_current'] = 'false';
+                        }
+                        unset($other);
+
+                        $ev['is_current'] = 'true';
+                        if ($ev['status'] === 'paused') {
+                            $ev['status'] = 'active';
+                            $ev['resumed_at'] = $now;
+                        } elseif ($ev['status'] !== 'active') {
+                            $ev['status'] = 'active';
+                            if ($ev['started_at'] === '') {
+                                $ev['started_at'] = $now;
+                            }
+                        }
+                        $updated = $ev;
+                        break;
+                    }
+                }
+                unset($ev);
+
+                if ($updated === null) {
+                    jsonResponse(false, ['error' => '対象イベントが見つかりません。'], 404);
+                }
+
+                writeCsvAtomic(EVENTS_CSV, 'events', $events);
+                touchEventActivity($eventId);
+                jsonResponse(true, ['event' => $updated]);
             }
 
             case 'set_status': {
@@ -134,6 +179,10 @@ try {
                                         copy($srcFile, $backupTargetDir . DIRECTORY_SEPARATOR . $csvName);
                                     }
                                 }
+                                $targetsFile = EVENTS_DIR . DIRECTORY_SEPARATOR . $eventId . DIRECTORY_SEPARATOR . 'exact_targets.json';
+                                if (file_exists($targetsFile)) {
+                                    copy($targetsFile, $backupTargetDir . DIRECTORY_SEPARATOR . 'exact_targets.json');
+                                }
                                 $ev['backup_created'] = 'true';
                                 $ev['backup_created_at'] = $now;
                             }
@@ -149,6 +198,7 @@ try {
                 }
 
                 writeCsvAtomic(EVENTS_CSV, 'events', $events);
+                touchEventActivity($eventId);
                 jsonResponse(true, ['event' => $updated]);
             }
 

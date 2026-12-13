@@ -16,7 +16,7 @@
       </div>
       <div class="flex items-center gap-4">
         <div class="text-right text-xs text-slate-400">
-          <div>ランキング更新: 5分自動 / 手動</div>
+          <div>更新モード: 記録変更検知リアルタイム反映</div>
           <div id="last-updated-label">最終更新: -</div>
         </div>
         <button id="btn-manual-refresh" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow">
@@ -34,6 +34,17 @@
         <span id="live-updated-label" class="text-[11px] text-emerald-400/80 font-mono"></span>
       </div>
       <div id="live-measure-list" class="grid grid-cols-1 gap-3"></div>
+    </section>
+
+    <section id="exact-prize-box" class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-400/60 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-black text-amber-300 tracking-wider">🎯 ピッタリ賞</span>
+          <div id="signage-exact-targets" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <span class="text-[11px] text-amber-200/80">達成者一覧</span>
+      </div>
+      <div id="signage-exact-matches" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
     </section>
 
     <div class="grid lg:grid-cols-2 gap-6">
@@ -57,6 +68,10 @@
 
   <script src="../assets/app.js"></script>
   <script>
+    let lastKnownEventId = '';
+    let lastKnownVersion = -1;
+    let isRefreshing = false;
+
     function renderLiveBox(inProgressList, fetchedAt) {
       const box = document.getElementById('live-measure-box');
       const list = document.getElementById('live-measure-list');
@@ -88,23 +103,75 @@
       `).join('');
     }
 
+    function renderExactPrizeSignage(targets, matches) {
+      const box = document.getElementById('exact-prize-box');
+      const targetsEl = document.getElementById('signage-exact-targets');
+      const matchesEl = document.getElementById('signage-exact-matches');
+
+      const tList = Array.isArray(targets) ? targets : [];
+      const mList = Array.isArray(matches) ? matches : [];
+
+      if (tList.length === 0 && mList.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+
+      targetsEl.innerHTML = tList.length > 0
+        ? tList.map(n => `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs">${BeyApp.escapeHtml(n)}</span>`).join('')
+        : '<span class="text-xs text-slate-400">未設定</span>';
+
+      if (mList.length === 0) {
+        matchesEl.innerHTML = '<div class="col-span-full text-xs text-amber-200/70 py-1">まだピッタリ達成者はいません</div>';
+        return;
+      }
+
+      matchesEl.innerHTML = mList.map(m => {
+        const shotsStr = (m.matched_shots || []).map(s =>
+          `${s.shot_number}投目:${s.value}${s.is_provisional ? '(測定中)' : ''}`
+        ).join(' / ');
+        return `
+          <div class="p-3 rounded-xl bg-slate-950/75 border border-amber-400/40 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold">
+                <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
+                ${BeyApp.escapeHtml(m.participant_name)}
+              </div>
+              <div class="text-xs text-amber-300 font-mono mt-0.5">${BeyApp.escapeHtml(shotsStr)}</div>
+            </div>
+            <span class="px-2 py-1 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 font-black text-xs shrink-0">🎯 達成</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function refreshFullRanking(manual = false) {
+      if (isRefreshing) return;
+      isRefreshing = true;
       try {
         const data = await BeyApp.apiRequest('../api/signage.php?mode=full', {}, {
           lockUi: manual,
           busyMessage: '最新ランキングを取得中...'
         });
         if (!data.has_current) {
-          document.getElementById('signage-event-title').textContent = '現在開催中のイベントはありません';
+          lastKnownEventId = '';
+          lastKnownVersion = 0;
+          document.getElementById('signage-event-title').textContent = '現在メイン（開催中）のイベントはありません';
           document.getElementById('signage-event-meta').textContent = '';
+          document.getElementById('exact-prize-box').classList.add('hidden');
+          document.getElementById('live-measure-box').classList.add('hidden');
           return;
         }
         const ev = data.event;
+        lastKnownEventId = ev.event_id;
+        lastKnownVersion = parseInt((data.activity && data.activity.version) || 0, 10);
+
         document.getElementById('signage-event-title').textContent = ev.event_name;
         document.getElementById('signage-event-meta').textContent = `${ev.event_date} ｜ ${ev.venue || ''}`;
         document.getElementById('last-updated-label').textContent = `最終更新: ${data.fetched_at}`;
 
         renderLiveBox(data.in_progress, data.fetched_at);
+        renderExactPrizeSignage(data.exact_targets, data.exact_matches);
         BeyApp.renderRankingGroups(
           document.getElementById('signage-sp-ranking'),
           data.shoot_power_ranking,
@@ -119,14 +186,23 @@
         );
       } catch (e) {
         console.error(e);
+      } finally {
+        isRefreshing = false;
       }
     }
 
-    async function refreshLiveOnly() {
+    async function watchChanges() {
+      if (isRefreshing) return;
       try {
-        const data = await BeyApp.apiRequest('../api/signage.php?mode=live', {}, { lockUi: false, retries: 0 });
-        if (data.has_current) {
-          renderLiveBox(data.in_progress, data.fetched_at);
+        const params = new URLSearchParams({
+          mode: 'watch',
+          since_event_id: lastKnownEventId,
+          since_version: String(lastKnownVersion)
+        });
+        const res = await fetch(`../api/signage.php?${params.toString()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data && data.ok && data.changed) {
+          await refreshFullRanking(false);
         }
       } catch (e) {}
     }
@@ -134,8 +210,7 @@
     document.getElementById('btn-manual-refresh').addEventListener('click', () => refreshFullRanking(true));
 
     refreshFullRanking(false);
-    setInterval(() => refreshFullRanking(false), 300000);
-    setInterval(refreshLiveOnly, 3000);
+    setInterval(watchChanges, 1500);
   </script>
 </body>
 </html>
