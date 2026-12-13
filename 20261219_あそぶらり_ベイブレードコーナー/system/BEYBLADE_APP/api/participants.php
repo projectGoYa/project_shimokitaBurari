@@ -7,6 +7,20 @@ $input = json_decode((string)file_get_contents('php://input'), true) ?? $_POST;
 $action = $_GET['action'] ?? ($input['action'] ?? 'list');
 $eventId = trim((string)($_GET['event_id'] ?? ($input['event_id'] ?? '')));
 
+function nextEntryNumber(array $rows): string {
+    $max = 0;
+    foreach ($rows as $row) {
+        $val = trim((string)($row['entry_number'] ?? ''));
+        if (preg_match('/^(\d+)$/', $val, $m)) {
+            $num = (int)$m[1];
+            if ($num > $max) {
+                $max = $num;
+            }
+        }
+    }
+    return sprintf('%03d', $max + 1);
+}
+
 try {
     if ($eventId === '') {
         $curr = getCurrentEvent();
@@ -43,18 +57,12 @@ try {
 
         switch ($action) {
             case 'add': {
-                $entryNo = trim((string)($input['entry_number'] ?? ''));
                 $name = trim((string)($input['name'] ?? ''));
-                if ($entryNo === '' || $name === '') {
-                    jsonResponse(false, ['error' => 'エントリーNo.と参加者名は必須です。'], 400);
+                if ($name === '') {
+                    jsonResponse(false, ['error' => '参加者名（ブレーダー名）は必須です。'], 400);
                 }
 
-                // 削除済みも含めて同一イベント内でエントリーNo.重複不可（再利用しない）
-                foreach ($rows as $r) {
-                    if ($r['entry_number'] === $entryNo) {
-                        jsonResponse(false, ['error' => "エントリーNo.「{$entryNo}」は既に使用されています（削除済み番号の再利用不可）。"], 409);
-                    }
-                }
+                $entryNo = nextEntryNumber($rows);
 
                 $newRow = [
                     'participant_id' => nextSequentialId($rows, 'participant_id', 'p_'),

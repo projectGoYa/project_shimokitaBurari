@@ -86,12 +86,8 @@
         </div>
 
         <form id="form-add-participant" class="grid sm:grid-cols-4 gap-3 bg-slate-800/60 p-3.5 rounded-xl">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">エントリーNo. *</label>
-            <input type="text" name="entry_number" required placeholder="例：001" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block text-xs text-slate-400 mb-1">参加者名（ブレーダー名）*</label>
+          <div class="sm:col-span-3">
+            <label class="block text-xs text-slate-400 mb-1">参加者名（ブレーダー名）* <span class="text-slate-500">※エントリーNo.は登録順に自動採番されます（001〜）</span></label>
             <input type="text" name="name" required placeholder="例：タロウ" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
           </div>
           <div class="flex items-end">
@@ -310,17 +306,17 @@
       clearError();
       const fd = new FormData(e.target);
       try {
-        await BeyApp.apiRequest('../api/participants.php', {
+        const res = await BeyApp.apiRequest('../api/participants.php', {
           method: 'POST',
           body: JSON.stringify({
             action: 'add',
             event_id: selectedEventId,
-            entry_number: fd.get('entry_number'),
             name: fd.get('name')
           })
         }, { busyMessage: '参加者をCSVへ保存中...' });
         e.target.reset();
-        showToast('参加者を登録しました');
+        const p = res.participant;
+        showToast(`参加者を登録しました（自動採番: No.${p.entry_number} / ${p.name}）`);
         await loadParticipants();
       } catch (err) {
         showError(err);
