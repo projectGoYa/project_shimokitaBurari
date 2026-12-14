@@ -75,7 +75,84 @@ try {
                 ];
                 $rows[] = $newRow;
                 writeCsvAtomic($csvFile, 'participants', $rows);
+                touchEventActivity($eventId);
                 jsonResponse(true, ['participant' => $newRow]);
+            }
+
+            case 'rename': {
+                $pid = trim((string)($input['participant_id'] ?? ''));
+                $newName = trim((string)($input['name'] ?? ''));
+                if ($pid === '') {
+                    jsonResponse(false, ['error' => '参加者IDが指定されていません。'], 400);
+                }
+                if ($newName === '') {
+                    jsonResponse(false, ['error' => '新しい参加者名（ブレーダー名）は必須です。'], 400);
+                }
+
+                $found = null;
+                foreach ($rows as &$r) {
+                    if ($r['participant_id'] === $pid) {
+                        $r['name'] = $newName;
+                        $r['updated_at'] = $now;
+                        $found = $r;
+                        break;
+                    }
+                }
+                unset($r);
+
+                if ($found === null) {
+                    jsonResponse(false, ['error' => '対象参加者が見つかりません。'], 404);
+                }
+
+                writeCsvAtomic($csvFile, 'participants', $rows);
+
+                // 既存のシュートパワー記録・連勝記録側の参加者名も連動更新
+                $spLock = acquireLock("evt_{$eventId}_shoot_power");
+                try {
+                    $spFile = eventCsvPath($eventId, 'shoot_power.csv');
+                    if (file_exists($spFile)) {
+                        $spRows = readCsvValidated($spFile, 'shoot_power');
+                        $spChanged = false;
+                        foreach ($spRows as &$sr) {
+                            if (($sr['participant_id'] ?? '') === $pid && ($sr['participant_name'] ?? '') !== $newName) {
+                                $sr['participant_name'] = $newName;
+                                $sr['updated_at'] = $now;
+                                $spChanged = true;
+                            }
+                        }
+                        unset($sr);
+                        if ($spChanged) {
+                            writeCsvAtomic($spFile, 'shoot_power', $spRows);
+                        }
+                    }
+                } finally {
+                    releaseLock($spLock);
+                }
+
+                $wsLock = acquireLock("evt_{$eventId}_win_streak");
+                try {
+                    $wsFile = eventCsvPath($eventId, 'win_streak.csv');
+                    if (file_exists($wsFile)) {
+                        $wsRows = readCsvValidated($wsFile, 'win_streak');
+                        $wsChanged = false;
+                        foreach ($wsRows as &$wr) {
+                            if (($wr['participant_id'] ?? '') === $pid && ($wr['participant_name'] ?? '') !== $newName) {
+                                $wr['participant_name'] = $newName;
+                                $wr['updated_at'] = $now;
+                                $wsChanged = true;
+                            }
+                        }
+                        unset($wr);
+                        if ($wsChanged) {
+                            writeCsvAtomic($wsFile, 'win_streak', $wsRows);
+                        }
+                    }
+                } finally {
+                    releaseLock($wsLock);
+                }
+
+                touchEventActivity($eventId);
+                jsonResponse(true, ['participant' => $found]);
             }
 
             case 'delete':
@@ -102,6 +179,7 @@ try {
                     jsonResponse(false, ['error' => '対象参加者が見つかりません。'], 404);
                 }
                 writeCsvAtomic($csvFile, 'participants', $rows);
+                touchEventActivity($eventId);
                 jsonResponse(true, ['participant' => $found]);
             }
 

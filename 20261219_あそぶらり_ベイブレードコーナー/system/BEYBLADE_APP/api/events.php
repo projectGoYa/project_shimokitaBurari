@@ -95,6 +95,35 @@ try {
                 jsonResponse(true, ['event' => $newEvent]);
             }
 
+            case 'rename': {
+                $eventId = trim((string)($input['event_id'] ?? ''));
+                $newName = trim((string)($input['event_name'] ?? ''));
+                if ($eventId === '') {
+                    jsonResponse(false, ['error' => 'イベントIDが指定されていません。'], 400);
+                }
+                if ($newName === '') {
+                    jsonResponse(false, ['error' => '新しいイベント名は必須です。'], 400);
+                }
+
+                $updated = null;
+                foreach ($events as &$ev) {
+                    if ($ev['event_id'] === $eventId) {
+                        $ev['event_name'] = $newName;
+                        $updated = $ev;
+                        break;
+                    }
+                }
+                unset($ev);
+
+                if ($updated === null) {
+                    jsonResponse(false, ['error' => '対象イベントが見つかりません。'], 404);
+                }
+
+                writeCsvAtomic(EVENTS_CSV, 'events', $events);
+                touchEventActivity($eventId);
+                jsonResponse(true, ['event' => $updated]);
+            }
+
             case 'set_main': {
                 $eventId = trim((string)($input['event_id'] ?? ''));
                 if ($eventId === '') {

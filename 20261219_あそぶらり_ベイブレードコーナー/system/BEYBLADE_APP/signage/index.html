@@ -39,7 +39,11 @@
         <h1 id="signage-event-title" class="text-3xl font-black mt-0.5">読み込み中...</h1>
         <p id="signage-event-meta" class="text-sm text-slate-400"></p>
       </div>
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-sky-500/60 cursor-pointer select-none text-xs text-slate-200 transition">
+          <input type="checkbox" id="chk-open-all-details" class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+          <span class="font-bold">詳細内訳をすべて開く</span>
+        </label>
         <div class="text-right text-xs text-slate-400">
           <div>更新モード: 記録変更検知リアルタイム反映</div>
           <div id="last-updated-label">最終更新: -</div>
@@ -73,7 +77,7 @@
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h2 class="text-xl font-black text-sky-400">シュートパワー ランキング TOP3</h2>
-          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／詳細は閉じた状態で格納</span>
+          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／右上設定で詳細一括開閉可</span>
         </div>
         <div id="signage-sp-ranking" class="space-y-3"></div>
       </section>
@@ -81,7 +85,7 @@
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h2 class="text-xl font-black text-rose-400">連勝バトル ランキング TOP3</h2>
-          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／詳細は閉じた状態で格納</span>
+          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／右上設定で詳細一括開閉可</span>
         </div>
         <div id="signage-ws-ranking" class="space-y-3"></div>
       </section>
@@ -97,6 +101,46 @@
     // ランキング更新タイミング（refreshFullRanking）と同期して反映するスナップショット
     let stagedExactTargets = [];
     let stagedExactMatches = [];
+    let latestShootPowerRanking = [];
+    let latestWinStreakRanking = [];
+
+    const DETAILS_OPEN_STORAGE_KEY = 'bey_signage_open_all_details';
+    const openAllDetailsCheckbox = document.getElementById('chk-open-all-details');
+    try {
+      openAllDetailsCheckbox.checked = localStorage.getItem(DETAILS_OPEN_STORAGE_KEY) === '1';
+    } catch (e) {}
+
+    function renderSignageRankings() {
+      const forceOpen = openAllDetailsCheckbox.checked;
+      const rankingOpts = {
+        maxRank: 3,
+        openOnMultiple: false,
+        hideWhenSingle: true,
+        preserveOpenDetails: false,
+        forceOpenDetails: forceOpen
+      };
+      BeyApp.renderRankingGroups(
+        document.getElementById('signage-sp-ranking'),
+        latestShootPowerRanking,
+        'SP',
+        'shoot_power',
+        rankingOpts
+      );
+      BeyApp.renderRankingGroups(
+        document.getElementById('signage-ws-ranking'),
+        latestWinStreakRanking,
+        '連勝',
+        'win_streak',
+        rankingOpts
+      );
+    }
+
+    openAllDetailsCheckbox.addEventListener('change', () => {
+      try {
+        localStorage.setItem(DETAILS_OPEN_STORAGE_KEY, openAllDetailsCheckbox.checked ? '1' : '0');
+      } catch (e) {}
+      renderSignageRankings();
+    });
 
     function renderLiveBox(inProgressList, fetchedAt) {
       const box = document.getElementById('live-measure-box');
@@ -236,22 +280,11 @@
         stagedExactTargets = Array.isArray(data.exact_targets) ? data.exact_targets : [];
         stagedExactMatches = Array.isArray(data.exact_matches) ? data.exact_matches : [];
 
+        latestShootPowerRanking = Array.isArray(data.shoot_power_ranking) ? data.shoot_power_ranking : [];
+        latestWinStreakRanking = Array.isArray(data.win_streak_ranking) ? data.win_streak_ranking : [];
+
         renderLiveBox(data.in_progress, data.fetched_at);
-        const rankingOpts = { maxRank: 3, openOnMultiple: false, hideWhenSingle: true };
-        BeyApp.renderRankingGroups(
-          document.getElementById('signage-sp-ranking'),
-          data.shoot_power_ranking,
-          'SP',
-          'shoot_power',
-          rankingOpts
-        );
-        BeyApp.renderRankingGroups(
-          document.getElementById('signage-ws-ranking'),
-          data.win_streak_ranking,
-          '連勝',
-          'win_streak',
-          rankingOpts
-        );
+        renderSignageRankings();
         renderExactPrizeSignage(stagedExactTargets, stagedExactMatches);
       } catch (e) {
         console.error(e);

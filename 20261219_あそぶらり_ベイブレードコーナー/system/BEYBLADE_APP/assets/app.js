@@ -227,13 +227,46 @@ const BeyApp = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  const openDetailKeysByContainer = new WeakMap();
+
+  function syncOpenDetailKeys(container, type) {
+    let store = openDetailKeysByContainer.get(container);
+    if (!store) {
+      store = new Set();
+      openDetailKeysByContainer.set(container, store);
+    }
+
+    const currentDetails = container.querySelectorAll('details[data-detail-key]');
+    if (currentDetails.length > 0) {
+      const prefix = `${type}:`;
+      for (const key of Array.from(store)) {
+        if (key.startsWith(prefix)) {
+          store.delete(key);
+        }
+      }
+      currentDetails.forEach((el) => {
+        if (el.open && el.dataset.detailKey) {
+          store.add(el.dataset.detailKey);
+        }
+      });
+    }
+
+    return store;
+  }
+
   function renderRankingGroups(container, groups, unitLabel, type, options = {}) {
     if (!container) return;
     const {
       maxRank = null,
       openOnMultiple = false,
-      hideWhenSingle = true
+      hideWhenSingle = true,
+      preserveOpenDetails = false,
+      forceOpenDetails = null
     } = options || {};
+
+    const openDetailKeys = preserveOpenDetails
+      ? syncOpenDetailKeys(container, type)
+      : new Set();
 
     let filteredGroups = Array.isArray(groups) ? groups : [];
     if (typeof maxRank === 'number' && maxRank > 0) {
@@ -241,6 +274,15 @@ const BeyApp = (() => {
     }
 
     if (filteredGroups.length === 0) {
+      if (preserveOpenDetails) {
+        const store = openDetailKeysByContainer.get(container);
+        if (store) {
+          const prefix = `${type}:`;
+          for (const key of Array.from(store)) {
+            if (key.startsWith(prefix)) store.delete(key);
+          }
+        }
+      }
       container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm">記録がまだありません</div>`;
       return;
     }
@@ -312,11 +354,18 @@ const BeyApp = (() => {
         `;
       }).join('');
 
+      const detailKey = `${type}:rank:${g.rank}`;
+      const isPreservedOpen = preserveOpenDetails && openDetailKeys.has(detailKey);
       const shouldShowDetails = !hideWhenSingle || hasMultipleDetails;
-      const openAttr = (openOnMultiple && hasMultipleDetails) ? ' open' : '';
+      const shouldOpen = shouldShowDetails && (
+        typeof forceOpenDetails === 'boolean'
+          ? forceOpenDetails
+          : (isPreservedOpen || (openOnMultiple && hasMultipleDetails))
+      );
+      const openAttr = shouldOpen ? ' open' : '';
 
       const detailsHtml = shouldShowDetails ? `
-          <details class="mt-2.5 group"${openAttr}>
+          <details class="mt-2.5 group" data-detail-key="${escapeHtml(detailKey)}"${openAttr}>
             <summary class="cursor-pointer text-xs text-sky-300 hover:text-sky-200 select-none flex items-center gap-1">
               <span>詳細内訳（${itemCount}名）</span>
             </summary>
