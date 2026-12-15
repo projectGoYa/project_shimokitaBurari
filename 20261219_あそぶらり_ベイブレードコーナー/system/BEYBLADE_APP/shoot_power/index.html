@@ -6,13 +6,13 @@
   <title>シュートパワー測定 | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="overflow-x-hidden bg-slate-950 text-slate-100 min-h-screen">
   <!-- 同一IP重複ブロックモーダル -->
   <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
-    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4">
       <h2 class="text-xl font-bold text-rose-400">同一端末（同一IP）で既に開かれています</h2>
       <p id="lock-block-msg" class="text-sm text-slate-300"></p>
-      <div class="flex gap-3 pt-2">
+      <div class="flex flex-wrap gap-3 pt-2">
         <button id="btn-force-takeover" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-bold">
           このタブに切り替える
         </button>
@@ -23,7 +23,7 @@
 
   <!-- 未確定 in_progress 復旧モーダル（3択） -->
   <div id="recovery-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 p-4">
-    <div class="bg-slate-900 border-2 border-amber-500 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+    <div class="bg-slate-900 border-2 border-amber-500 rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl">
       <div class="inline-block px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">
         未確定の測定データ検出（自動再開なし）
       </div>
@@ -44,29 +44,29 @@
     </div>
   </div>
 
-  <div class="max-w-6xl mx-auto p-6 space-y-6">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
           <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">別IP複数端末同時利用対応</span>
           <span id="client-ip-badge" class="text-xs font-mono text-slate-400"></span>
         </div>
-        <h1 class="text-2xl font-black mt-1">シュートパワー測定</h1>
+        <h1 class="text-xl sm:text-2xl font-black mt-1">シュートパワー測定</h1>
       </div>
-      <div id="event-header-info" class="text-right text-xs text-slate-400"></div>
+      <div id="event-header-info" class="text-left sm:text-right text-xs text-slate-400"></div>
     </header>
 
-    <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
+    <div id="error-banner" class="hidden p-3 sm:p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div id="error-text" class="text-sm text-rose-200"></div>
       <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
     </div>
 
     <div class="grid lg:grid-cols-12 gap-6">
-      <section class="lg:col-span-7 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
+      <section class="lg:col-span-7 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-5 min-w-0">
         <div id="ble-status-box" class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2 transition">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="space-y-0.5">
+            <div class="space-y-1 min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span id="ble-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                 <span class="text-xs text-slate-400">ベイバトルパス接続状態（対象: <span class="font-mono text-slate-200">BEYBLADE_TOOL01</span> のみ）</span>
@@ -80,11 +80,11 @@
                 ※ ベイバトルパスとのBluetooth接続機能はまだ動作が不安定な場合があります。接続が切れる・読み取れない際は手動入力をご利用くださいますようご了承願います。
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-ble-connect" type="button" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button id="btn-ble-connect" type="button" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-center">
                 BEYBLADE_TOOL01 に接続
               </button>
-              <button id="btn-ble-disconnect" type="button" class="hidden px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200">
+              <button id="btn-ble-disconnect" type="button" class="hidden flex-1 sm:flex-initial px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 text-center">
                 切断
               </button>
             </div>
@@ -92,12 +92,12 @@
         </div>
 
         <div class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-1">
             <h2 class="font-bold text-sm text-amber-300">ピッタリ賞 目標値設定（複数指定可・サイネージ連動）</h2>
             <span class="text-[11px] text-slate-400">例: 12345, 20000</span>
           </div>
-          <form id="form-exact-targets" class="flex gap-2">
-            <input type="text" id="input-exact-targets" placeholder="好きな整数をカンマ/スペース区切りで複数入力可能" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono font-bold">
+          <form id="form-exact-targets" class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="input-exact-targets" placeholder="好きな整数をカンマ/スペース区切りで複数入力可能" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono font-bold">
             <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0">
               ピッタリ賞を保存
             </button>
@@ -107,8 +107,8 @@
 
         <div id="start-panel" class="space-y-3 border-t border-slate-800 pt-4">
           <h2 class="font-bold text-base">1. 参加者を選択して測定開始</h2>
-          <div class="flex gap-2">
-            <select id="select-participant" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"></select>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select id="select-participant" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"> ></select>
             <button id="btn-start-session" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm shrink-0">
               測定開始
             </button>
@@ -117,8 +117,8 @@
 
         <!-- 測定中パネル -->
         <div id="active-panel" class="hidden space-y-4 border-t border-slate-800 pt-4">
-          <div class="flex items-center justify-between">
-            <div>
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
               <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">測定進行中</span>
               <h3 id="active-player-label" class="text-lg font-black mt-1"></h3>
             </div>
@@ -129,31 +129,31 @@
           </div>
 
           <!-- 3投スロット -->
-          <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+          <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+            <div class="p-2.5 sm:p-3 rounded-xl bg-slate-800 border border-slate-700 min-w-0">
               <div class="text-xs text-slate-400">1回目</div>
-              <div id="shot-val-1" class="text-2xl font-black font-mono mt-1">-</div>
+              <div id="shot-val-1" class="text-xl sm:text-2xl font-black font-mono mt-1 truncate">-</div>
             </div>
-            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+            <div class="p-2.5 sm:p-3 rounded-xl bg-slate-800 border border-slate-700 min-w-0">
               <div class="text-xs text-slate-400">2回目</div>
-              <div id="shot-val-2" class="text-2xl font-black font-mono mt-1">-</div>
+              <div id="shot-val-2" class="text-xl sm:text-2xl font-black font-mono mt-1 truncate">-</div>
             </div>
-            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700">
+            <div class="p-2.5 sm:p-3 rounded-xl bg-slate-800 border border-slate-700 min-w-0">
               <div class="text-xs text-slate-400">3回目</div>
-              <div id="shot-val-3" class="text-2xl font-black font-mono mt-1">-</div>
+              <div id="shot-val-3" class="text-xl sm:text-2xl font-black font-mono mt-1 truncate">-</div>
             </div>
           </div>
 
           <!-- 測定値入力（1投ごとにCSV自動保存） -->
-          <form id="form-shot" class="flex gap-2">
-            <input type="number" id="input-shot-val" min="1" step="1" required placeholder="測定値（整数）を入力" class="flex-1 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-lg font-mono font-bold">
+          <form id="form-shot" class="flex flex-col sm:flex-row gap-2">
+            <input type="number" id="input-shot-val" min="1" step="1" required placeholder="測定値（整数）を入力" class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-lg font-mono font-bold">
             <button type="submit" id="btn-save-shot" class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-sm shrink-0">
               測定値を保存
             </button>
           </form>
 
-          <div class="flex flex-wrap gap-2.5 pt-2">
-            <button id="btn-complete-session" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-2.5 pt-2">
+            <button id="btn-complete-session" type="button" class="col-span-2 sm:flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
               記録を確定する（ランキング反映）
             </button>
             <button id="btn-cancel-session" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-amber-700 text-xs font-bold">
@@ -166,7 +166,7 @@
         </div>
 
         <div class="border-t border-slate-800 pt-4 space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm text-slate-300">測定記録一覧（削除・復元）</h3>
             <label class="flex items-center gap-1.5 text-xs text-slate-400">
               <input type="checkbox" id="chk-show-deleted">
@@ -177,7 +177,7 @@
         </div>
       </section>
 
-      <section class="lg:col-span-5 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
+      <section class="lg:col-span-5 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-5 min-w-0">
         <div class="space-y-2.5">
           <h2 class="font-bold text-base border-b border-slate-800 pb-2 text-amber-300">ピッタリ賞 達成者</h2>
           <div id="sp-exact-matches-list" class="space-y-2"></div>
@@ -894,7 +894,7 @@
           `${s.shot_number}投目: ${s.value}${s.is_provisional ? '（測定中）' : ''}`
         ).join(' / ');
         return `
-          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex items-center justify-between gap-2">
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 min-w-0">
             <div>
               <div class="text-sm font-bold">
                 <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
@@ -949,7 +949,7 @@
           const safeName = BeyApp.escapeHtml(r.participant_name);
           const safeNo = BeyApp.escapeHtml(r.entry_number);
           return `
-            <div class="p-3 rounded-xl border ${isDel ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex items-center justify-between gap-2">
+            <div class="p-3 rounded-xl border ${isDel ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex flex-wrap items-center justify-between gap-2 min-w-0">
               <div class="min-w-0">
                 <div class="text-sm font-bold truncate">
                   <span class="text-sky-400 font-mono">No.${safeNo}</span>
@@ -959,7 +959,7 @@
                 </div>
                 <div class="text-[11px] text-slate-400 truncate">${r.entry_id} ｜ 投球: ${BeyApp.escapeHtml(shotsSummary)}</div>
               </div>
-              <div class="flex gap-1.5 shrink-0">
+              <div class="flex flex-wrap gap-1.5 sm:shrink-0">
                 ${isDel
                   ? `<button type="button" onclick="toggleSpDelete('restore', '${r.entry_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
                   : `<button type="button" onclick="toggleSpDelete('delete', '${r.entry_id}', '${safeNo}', '${safeName}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">削除</button>`

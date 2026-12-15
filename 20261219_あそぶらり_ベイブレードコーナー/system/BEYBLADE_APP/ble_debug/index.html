@@ -6,52 +6,52 @@
   <title>BLE受信ログビューア | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-  <div class="max-w-7xl mx-auto p-6 space-y-5">
-    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-      <div>
-        <div class="flex items-center gap-2">
+<body class="overflow-x-hidden bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-5">
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4 border-b border-slate-800 pb-4">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
           <a href="../shoot_power/index.html" class="text-xs text-slate-400 hover:text-white">← シュートパワー測定画面</a>
           <span class="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold">別タブ・リアルタイム受信ログ</span>
         </div>
-        <h1 class="text-2xl font-black mt-1">BLE 受信ログビューア</h1>
-        <p class="text-xs text-slate-400 mt-0.5">受信した全パケットを表示し、測定画面で実際の測定値として記録されたパケット・バイト位置だけに色付けします。</p>
+        <h1 class="text-xl sm:text-2xl font-black mt-1">BLE 受信ログビューア</h1>
+        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">受信した全パケットを表示し、測定画面で実際の測定値として記録されたパケット・バイト位置だけに色付けします。</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
-          <input type="checkbox" id="chk-autoscroll" checked class="accent-indigo-500">
-          自動スクロール
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+        <label class="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-autoscroll" checked class="accent-indigo-500 shrink-0">
+          <span>自動スクロール</span>
         </label>
-        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
-          <input type="checkbox" id="chk-recorded-only" class="accent-emerald-500">
-          測定値記録のみ表示
+        <label class="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-recorded-only" class="accent-emerald-500 shrink-0">
+          <span>測定値記録のみ表示</span>
         </label>
-        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
-          <input type="checkbox" id="chk-dryfire-only" class="accent-amber-500">
-          空撃ちのみ表示
+        <label class="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-dryfire-only" class="accent-amber-500 shrink-0">
+          <span>空撃ちのみ表示</span>
         </label>
-        <button id="btn-clear-logs" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold">
+        <button id="btn-clear-logs" type="button" class="px-3 sm:px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold text-center">
           ログをクリア
         </button>
       </div>
     </header>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
-      <div class="flex flex-wrap items-center gap-4">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span>受信件数: <strong id="log-count" class="font-mono text-white">0</strong> 件</span>
         <span>測定値として記録: <strong id="recorded-count" class="font-mono text-emerald-300">0</strong> 件</span>
       </div>
-      <div class="flex flex-wrap items-center gap-4 text-[11px]">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded bg-emerald-500/30 border border-emerald-400 inline-block"></span>
+          <span class="w-3 h-3 rounded bg-emerald-500/30 border border-emerald-400 inline-block shrink-0"></span>
           <span class="text-emerald-300 font-bold">測定画面で記録されたシュートパワー（該当2バイト LE）</span>
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded bg-amber-500/30 border border-amber-400 inline-block"></span>
+          <span class="w-3 h-3 rounded bg-amber-500/30 border border-amber-400 inline-block shrink-0"></span>
           <span class="text-amber-300 font-bold">空撃ちシュートパワー（該当2バイト LE）</span>
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded bg-slate-800 border border-slate-700 inline-block"></span>
+          <span class="w-3 h-3 rounded bg-slate-800 border border-slate-700 inline-block shrink-0"></span>
           <span class="text-slate-400">未採用・その他受信ログ</span>
         </span>
       </div>
@@ -217,42 +217,42 @@
         const recVal = item.recordedValue ?? item.parsedVal ?? null;
         const { bytes, selectedEntry } = findRecordedByteSpan(item.hex || '', recVal);
 
-        let cardClass = 'p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2';
+        let cardClass = 'p-3 sm:p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2 min-w-0';
         let highlightMode = '';
         if (isRecorded) {
-          cardClass = 'p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/60 space-y-2';
+          cardClass = 'p-3 sm:p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/60 space-y-2 min-w-0';
           highlightMode = 'recorded';
         } else if (isDryFire) {
-          cardClass = 'p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/50 space-y-2';
+          cardClass = 'p-3 sm:p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/50 space-y-2 min-w-0';
           highlightMode = 'dryfire';
         }
 
         const shotNoText = item.recordedShotNumber ? `（${item.recordedShotNumber}投目に記録）` : '（記録済）';
         let statusBadge = '';
         if (isRecorded) {
-          statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-mono font-black text-xs">⚡ 記録されたシュートパワー: ${recVal} ${shotNoText}</span>`;
+          statusBadge = `<span class="inline-flex flex-wrap items-center px-2.5 py-0.5 rounded-lg sm:rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-mono font-black text-[11px] sm:text-xs break-all">⚡ 記録されたシュートパワー: ${recVal} ${shotNoText}</span>`;
         } else if (isDryFire) {
-          statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-mono font-bold text-xs">🌀 空撃ちシュートパワー: ${item.parsedVal}</span>`;
+          statusBadge = `<span class="inline-flex flex-wrap items-center px-2.5 py-0.5 rounded-lg sm:rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-mono font-bold text-[11px] sm:text-xs break-all">🌀 空撃ちシュートパワー: ${item.parsedVal}</span>`;
         }
 
         const noteClass = isDryFire
-          ? 'text-[11px] font-mono font-bold text-amber-300'
-          : 'text-[11px] font-mono text-slate-400';
+          ? 'text-[11px] font-mono font-bold text-amber-300 break-words'
+          : 'text-[11px] font-mono text-slate-400 break-words';
 
         return `
           <div class="${cardClass}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs min-w-0">
                 <span class="font-mono text-slate-500">#${index + 1}</span>
                 <span class="font-mono text-slate-300">${escapeHtml(item.timeStr || '')}</span>
                 ${statusBadge}
-                ${item.uuid ? `<span class="font-mono text-[11px] text-sky-400">ch=${escapeHtml(item.uuid)}</span>` : ''}
+                ${item.uuid ? `<span class="font-mono text-[11px] text-sky-400 break-all">ch=${escapeHtml(item.uuid)}</span>` : ''}
                 ${item.len !== undefined ? `<span class="font-mono text-[11px] text-slate-400">len=${escapeHtml(String(item.len))}</span>` : ''}
               </div>
               ${item.statusNote ? `<span class="${noteClass}">${escapeHtml(item.statusNote)}</span>` : ''}
             </div>
 
-            <div class="font-mono text-xs leading-relaxed break-all bg-slate-950/80 border border-slate-800/90 rounded-lg p-2.5">
+            <div class="font-mono text-[11px] sm:text-xs leading-relaxed bg-slate-950/80 border border-slate-800/90 rounded-lg p-2 sm:p-2.5 flex flex-wrap gap-1 overflow-x-auto">
               ${renderByteDump(bytes, highlightMode, selectedEntry)}
             </div>
 

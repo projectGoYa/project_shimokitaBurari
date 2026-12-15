@@ -36,17 +36,17 @@ const BeyApp = (() => {
       modal.id = 'bey-confirm-modal';
       modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4';
       modal.innerHTML = `
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-2xl">
           <div id="bey-confirm-badge" class="inline-block px-2.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs font-bold">
             操作確認
           </div>
-          <h3 id="bey-confirm-title" class="text-xl font-black text-white">本当に削除しますか？</h3>
+          <h3 id="bey-confirm-title" class="text-lg sm:text-xl font-black text-white">本当に削除しますか？</h3>
           <p id="bey-confirm-message" class="text-sm text-slate-300 whitespace-pre-line"></p>
-          <div class="flex justify-end gap-3 pt-2">
-            <button id="bey-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-slate-200">
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-2">
+            <button id="bey-confirm-cancel" type="button" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-slate-200">
               キャンセル
             </button>
-            <button id="bey-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white">
+            <button id="bey-confirm-ok" type="button" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white">
               削除する
             </button>
           </div>
@@ -85,8 +85,8 @@ const BeyApp = (() => {
       cancelBtn.textContent = cancelText;
 
       okBtn.className = danger
-        ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white'
-        : 'px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white';
+        ? 'w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white'
+        : 'w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white';
 
       const cleanup = (result) => {
         modal.classList.add('hidden');
@@ -336,7 +336,7 @@ const BeyApp = (() => {
         : '';
 
       const tiedBadge = g.is_tied
-        ? `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">同率${g.rank}位（${itemCount}名・最新1名表示）</span>`
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">同率${g.rank}位（${itemCount}名・最新1名表示）</span>`
         : '';
 
       const detailRows = sortedItems.map(it => {
@@ -344,12 +344,12 @@ const BeyApp = (() => {
           ? `1回目: ${it.shot1_value || '-'} / 2回目: ${it.shot2_value || '-'} / 3回目: ${it.shot3_value || '-'} (${escapeHtml(it.completed_at || it.updated_at || '')})`
           : `記録日時: ${escapeHtml(it.recorded_at || it.updated_at || '')}`;
         return `
-          <div class="flex flex-wrap items-center justify-between text-xs py-1.5 px-3 bg-slate-900/70 rounded border border-slate-700/70">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs py-1.5 px-2.5 sm:px-3 bg-slate-900/70 rounded border border-slate-700/70">
             <div>
               <span class="text-sky-400 font-mono font-bold mr-2">No.${escapeHtml(it.entry_number)}</span>
               <span class="text-slate-100 font-semibold">${escapeHtml(it.participant_name)}</span>
             </div>
-            <div class="text-slate-400">${subInfo}</div>
+            <div class="text-slate-400 text-[11px] sm:text-xs break-words">${subInfo}</div>
           </div>
         `;
       }).join('');
@@ -376,22 +376,22 @@ const BeyApp = (() => {
       ` : '';
 
       return `
-        <div class="bg-slate-800/90 border ${g.is_tied ? 'border-rose-500/50' : 'border-slate-700'} rounded-xl p-3.5 shadow-sm">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center min-w-0">
-              <span class="w-10 h-10 rounded-lg ${rankBadgeColor} font-black text-lg flex items-center justify-center shrink-0">
+        <div class="bg-slate-800/90 border ${g.is_tied ? 'border-rose-500/50' : 'border-slate-700'} rounded-xl p-3 sm:p-3.5 shadow-sm min-w-0">
+          <div class="flex items-start sm:items-center justify-between gap-2 sm:gap-3 min-w-0">
+            <div class="flex items-start sm:items-center min-w-0 flex-1">
+              <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg ${rankBadgeColor} font-black text-base sm:text-lg flex items-center justify-center shrink-0">
                 ${g.rank}位
               </span>
-              <div class="ml-3 min-w-0">
-                <div class="flex flex-wrap items-center">
-                  <div class="truncate text-base">${primaryNames}</div>
+              <div class="ml-2.5 sm:ml-3 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <div class="break-words text-sm sm:text-base leading-snug">${primaryNames}</div>
                   ${tiedBadge}
                 </div>
               </div>
             </div>
             <div class="text-right shrink-0">
-              <span class="text-2xl font-black text-amber-300 font-mono">${escapeHtml(g.score)}</span>
-              <span class="text-xs text-slate-300 ml-1">${escapeHtml(unitLabel)}</span>
+              <span class="text-xl sm:text-2xl font-black text-amber-300 font-mono">${escapeHtml(g.score)}</span>
+              <span class="text-[11px] sm:text-xs text-slate-300 ml-0.5 sm:ml-1">${escapeHtml(unitLabel)}</span>
             </div>
           </div>
           ${detailsHtml}

@@ -6,12 +6,12 @@
   <title>連勝バトル記録 | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="overflow-x-hidden bg-slate-950 text-slate-100 min-h-screen">
   <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
-    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4">
       <h2 class="text-xl font-bold text-rose-400">同一端末（同一IP）で既に開かれています</h2>
       <p id="lock-block-msg" class="text-sm text-slate-300"></p>
-      <div class="flex gap-3 pt-2">
+      <div class="flex flex-wrap gap-3 pt-2">
         <button id="btn-force-takeover" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-bold">
           このタブに切り替える
         </button>
@@ -20,26 +20,26 @@
     </div>
   </div>
 
-  <div class="max-w-5xl mx-auto p-6 space-y-6">
+  <div class="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
           <span class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">別IP複数端末同時利用対応</span>
           <span id="client-ip-badge" class="text-xs font-mono text-slate-400"></span>
         </div>
-        <h1 class="text-2xl font-black mt-1">連勝バトル記録</h1>
+        <h1 class="text-xl sm:text-2xl font-black mt-1">連勝バトル記録</h1>
       </div>
-      <div id="event-header-info" class="text-right text-xs text-slate-400"></div>
+      <div id="event-header-info" class="text-left sm:text-right text-xs text-slate-400"></div>
     </header>
 
-    <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
+    <div id="error-banner" class="hidden p-3 sm:p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div id="error-text" class="text-sm text-rose-200"></div>
       <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
     </div>
 
     <div class="grid lg:grid-cols-5 gap-6">
-      <section class="lg:col-span-3 space-y-5 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+      <section class="lg:col-span-3 space-y-5 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 min-w-0">
         <form id="form-add-streak" class="space-y-3">
           <h2 class="font-bold text-base">連勝記録の追加</h2>
           <div class="grid sm:grid-cols-3 gap-3">
@@ -58,7 +58,7 @@
         </form>
 
         <div class="border-t border-slate-800 pt-4 space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm text-slate-300">記録一覧（修正・論理削除・復元）</h3>
             <label class="flex items-center gap-1.5 text-xs text-slate-400">
               <input type="checkbox" id="chk-show-deleted">
@@ -69,7 +69,7 @@
         </div>
       </section>
 
-      <section class="lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+      <section class="lg:col-span-2 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3 min-w-0">
         <h2 class="font-bold text-base border-b border-slate-800 pb-2">連勝バトル TOP5（同点折りたたみ）</h2>
         <div id="ws-ranking-list" class="space-y-2.5"></div>
       </section>
@@ -135,8 +135,8 @@
           const safeNo = BeyApp.escapeHtml(r.entry_number);
           const safeWins = BeyApp.escapeHtml(r.win_count);
           return `
-            <div class="p-3 rounded-xl border ${del ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex items-center justify-between gap-2">
-              <div>
+            <div class="p-3 rounded-xl border ${del ? 'border-rose-900/50 bg-rose-950/20 opacity-60' : 'border-slate-800 bg-slate-800/60'} flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1">
                 <div class="text-sm font-bold">
                   <span class="text-sky-400 font-mono">No.${safeNo}</span>
                   ${safeName}
@@ -144,7 +144,7 @@
                 </div>
                 <div class="text-[11px] text-slate-400">${r.record_id} ｜ IP: ${BeyApp.escapeHtml(r.client_ip || '-')}</div>
               </div>
-              <div class="flex gap-1.5 shrink-0">
+              <div class="flex flex-wrap gap-1.5 sm:shrink-0">
                 ${!del ? `<button type="button" onclick="editStreak('${r.record_id}', ${r.win_count})" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs">修正</button>` : ''}
                 ${del
                   ? `<button type="button" onclick="toggleStreak('restore', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`

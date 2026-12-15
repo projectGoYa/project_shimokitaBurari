@@ -6,12 +6,12 @@
   <title>総合管理画面 | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="overflow-x-hidden bg-slate-950 text-slate-100 min-h-screen">
   <div id="lock-block-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
-    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-slate-900 border border-rose-500 rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4">
       <h2 class="text-xl font-bold text-rose-400">総合管理画面は既に開かれています</h2>
       <p id="lock-block-msg" class="text-sm text-slate-300"></p>
-      <div class="flex gap-3 pt-2">
+      <div class="flex flex-wrap gap-3 pt-2">
         <button id="btn-force-takeover" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-bold">
           この画面に制御を切り替える
         </button>
@@ -20,25 +20,25 @@
     </div>
   </div>
 
-  <div class="max-w-6xl mx-auto p-6 space-y-6">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
           <span class="text-xs px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">総合管理画面（1インスタンス限定）</span>
         </div>
-        <h1 class="text-2xl font-black mt-1">イベント・参加者管理</h1>
+        <h1 class="text-xl sm:text-2xl font-black mt-1">イベント・参加者管理</h1>
       </div>
       <div id="status-toast" class="text-sm text-emerald-400 font-semibold"></div>
     </header>
 
-    <div id="error-banner" class="hidden p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex items-center justify-between gap-4">
+    <div id="error-banner" class="hidden p-3 sm:p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div id="error-text" class="text-sm text-rose-200"></div>
       <button id="btn-retry" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold shrink-0">再試行</button>
     </div>
 
     <div class="grid lg:grid-cols-3 gap-6">
-      <section class="lg:col-span-1 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+      <section class="lg:col-span-1 space-y-4 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 min-w-0">
         <h2 class="font-bold text-lg border-b border-slate-800 pb-2">新規イベント作成</h2>
         <form id="form-create-event" class="space-y-3">
           <div>
@@ -67,7 +67,7 @@
         </form>
 
         <div class="pt-4 border-t border-slate-800 space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-1">
             <h3 class="font-bold text-sm text-slate-300">イベント一覧</h3>
             <span class="text-[11px] text-slate-500">クリックで選択</span>
           </div>
@@ -75,7 +75,7 @@
         </div>
       </section>
 
-      <section class="lg:col-span-2 space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+      <section class="lg:col-span-2 space-y-4 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 min-w-0">
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-3">
           <div class="min-w-0 flex-1">
             <div id="event-title-view" class="flex flex-wrap items-center gap-2">
@@ -85,7 +85,7 @@
               </button>
             </div>
             <form id="form-edit-event-name" class="hidden flex-wrap items-center gap-2">
-              <input id="input-edit-event-name" type="text" required class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-slate-800 border border-blue-500 text-sm font-bold text-white" placeholder="イベント名を入力">
+              <input id="input-edit-event-name" type="text" required class="w-full sm:w-auto flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-slate-800 border border-blue-500 text-sm font-bold text-white" placeholder="イベント名を入力">
               <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">保存</button>
               <button id="btn-cancel-edit-event-name" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">キャンセル</button>
             </form>
@@ -106,7 +106,7 @@
           </div>
         </form>
 
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm text-slate-300">参加者一覧</h3>
           <label class="flex items-center gap-1.5 text-xs text-slate-400">
             <input type="checkbox" id="chk-show-deleted">
@@ -115,14 +115,14 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
+          <table class="w-full min-w-[540px] text-sm text-left">
             <thead class="text-xs text-slate-400 border-b border-slate-800">
               <tr>
-                <th class="py-2 px-3">No.</th>
-                <th class="py-2 px-3">参加者名</th>
-                <th class="py-2 px-3">内部ID</th>
-                <th class="py-2 px-3">状態</th>
-                <th class="py-2 px-3 text-right">操作</th>
+                <th class="py-2 px-2.5 sm:px-3 whitespace-nowrap">No.</th>
+                <th class="py-2 px-2.5 sm:px-3 whitespace-nowrap">参加者名</th>
+                <th class="py-2 px-2.5 sm:px-3 whitespace-nowrap">内部ID</th>
+                <th class="py-2 px-2.5 sm:px-3 whitespace-nowrap">状態</th>
+                <th class="py-2 px-2.5 sm:px-3 text-right whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody id="participants-tbody" class="divide-y divide-slate-800"></tbody>
@@ -234,8 +234,8 @@
                 <span class="font-bold text-sm truncate">${BeyApp.escapeHtml(ev.event_name)}</span>
                 <div class="flex items-center gap-1 shrink-0">${mainBadge}${statusBadge}</div>
               </div>
-              <div class="flex items-center justify-between gap-2">
-                <div class="text-xs text-slate-400 truncate">${BeyApp.escapeHtml(ev.event_date)} ｜ ${BeyApp.escapeHtml(ev.venue || '会場未設定')}</div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs text-slate-400 min-w-0 truncate">${BeyApp.escapeHtml(ev.event_date)} ｜ ${BeyApp.escapeHtml(ev.venue || '会場未設定')}</div>
                 ${(!isMain && ev.status !== 'finished')
                   ? `<button type="button" onclick="event.stopPropagation(); setMainEvent('${ev.event_id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white shrink-0">メインにする</button>`
                   : ''}
@@ -346,29 +346,29 @@
         const nameCell = isEditing
           ? `<input id="edit-participant-input-${safePid}" type="text" value="${safeName}"
                onkeydown="if(event.key==='Enter'){event.preventDefault();saveParticipantName('${safePid}');}else if(event.key==='Escape'){cancelEditParticipant();}"
-               class="w-full max-w-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-blue-500 text-sm font-semibold text-white">`
+               class="w-full min-w-[140px] max-w-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-blue-500 text-sm font-semibold text-white">`
           : `<span class="font-semibold">${safeName}</span>`;
 
         const actionCell = isEditing
-          ? `<div class="inline-flex items-center gap-1.5">
-               <button type="button" onclick="saveParticipantName('${safePid}')" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">保存</button>
-               <button type="button" onclick="cancelEditParticipant()" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs text-slate-200">取消</button>
+          ? `<div class="inline-flex flex-wrap justify-end items-center gap-1.5">
+               <button type="button" onclick="saveParticipantName('${safePid}')" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white whitespace-nowrap">保存</button>
+               <button type="button" onclick="cancelEditParticipant()" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-xs text-slate-200 whitespace-nowrap">取消</button>
              </div>`
-          : `<div class="inline-flex items-center gap-1.5">
-               <button type="button" onclick="startEditParticipant('${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs">名前変更</button>
+          : `<div class="inline-flex flex-wrap justify-end items-center gap-1.5">
+               <button type="button" onclick="startEditParticipant('${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs whitespace-nowrap">名前変更</button>
                ${deleted
-                 ? `<button type="button" onclick="toggleParticipant('restore', '${safePid}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
-                 : `<button type="button" onclick="toggleParticipant('delete', '${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">論理削除</button>`
+                 ? `<button type="button" onclick="toggleParticipant('restore', '${safePid}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs whitespace-nowrap">復元</button>`
+                 : `<button type="button" onclick="toggleParticipant('delete', '${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs whitespace-nowrap">論理削除</button>`
                }
              </div>`;
 
         return `
           <tr class="${deleted ? 'opacity-50 bg-rose-950/20' : ''}">
-            <td class="py-2.5 px-3 font-mono font-bold text-sky-400">${safeNo}</td>
-            <td class="py-2.5 px-3">${nameCell}</td>
-            <td class="py-2.5 px-3 font-mono text-xs text-slate-400">${safePid}</td>
-            <td class="py-2.5 px-3 text-xs">${deleted ? '<span class="text-rose-400">削除済</span>' : '<span class="text-emerald-400">有効</span>'}</td>
-            <td class="py-2.5 px-3 text-right">${actionCell}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 font-mono font-bold text-sky-400 whitespace-nowrap">${safeNo}</td>
+            <td class="py-2.5 px-2.5 sm:px-3">${nameCell}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 font-mono text-xs text-slate-400 whitespace-nowrap">${safePid}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-xs whitespace-nowrap">${deleted ? '<span class="text-rose-400">削除済</span>' : '<span class="text-emerald-400">有効</span>'}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-right">${actionCell}</td>
           </tr>
         `;
       }).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-500 text-xs">参加者が登録されていません</td></tr>';
