@@ -330,9 +330,26 @@ const BeyApp = (() => {
       });
       const sortedItems = decorated.map(d => d.it);
 
+      const formatItemDateTime = (it) => {
+        if (!it) return '';
+        const raw = (type === 'shoot_power')
+          ? (it.completed_at || it.updated_at || it.started_at || '')
+          : (it.recorded_at || it.updated_at || '');
+        const str = String(raw || '').trim();
+        if (!str) return '';
+        const d = new Date(str);
+        if (Number.isNaN(d.getTime())) return str;
+        const pad2 = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      };
+
       const leadItem = sortedItems.length > 0 ? sortedItems[0] : null;
+      const leadDateTimeStr = leadItem ? formatItemDateTime(leadItem) : '';
       const primaryNames = leadItem
-        ? `<span class="font-bold text-white">[No.${escapeHtml(leadItem.entry_number)}] ${escapeHtml(leadItem.participant_name)}</span>`
+        ? `
+          <div class="font-bold text-white break-words">[No.${escapeHtml(leadItem.entry_number)}] ${escapeHtml(leadItem.participant_name)}</div>
+          ${leadDateTimeStr ? `<div class="text-[11px] font-mono text-slate-400 mt-0.5">${escapeHtml(leadDateTimeStr)}</div>` : ''}
+        `
         : '';
 
       const tiedBadge = g.is_tied

@@ -98,6 +98,10 @@ try {
             case 'rename': {
                 $eventId = trim((string)($input['event_id'] ?? ''));
                 $newName = trim((string)($input['event_name'] ?? ''));
+                $hasVenue = array_key_exists('venue', $input);
+                $hasDescription = array_key_exists('description', $input);
+                $newVenue = $hasVenue ? trim((string)$input['venue']) : null;
+                $newDescription = $hasDescription ? trim((string)$input['description']) : null;
                 if ($eventId === '') {
                     jsonResponse(false, ['error' => 'イベントIDが指定されていません。'], 400);
                 }
@@ -109,6 +113,12 @@ try {
                 foreach ($events as &$ev) {
                     if ($ev['event_id'] === $eventId) {
                         $ev['event_name'] = $newName;
+                        if ($hasVenue) {
+                            $ev['venue'] = $newVenue;
+                        }
+                        if ($hasDescription) {
+                            $ev['description'] = $newDescription;
+                        }
                         $updated = $ev;
                         break;
                     }
