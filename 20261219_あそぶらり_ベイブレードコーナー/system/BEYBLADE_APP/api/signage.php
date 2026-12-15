@@ -32,7 +32,9 @@ try {
             'in_progress' => [],
             'shoot_power_ranking' => [],
             'win_streak_ranking' => [],
+            'exact_prize_name' => 'ピッタリ',
             'exact_targets' => [],
+            'exact_prizes' => [['prize_name' => 'ピッタリ', 'targets' => []]],
             'exact_matches' => [],
             'activity' => ['version' => 0, 'updated_at' => '', 'microtime' => 0],
             'fetched_at' => nowIso()
@@ -67,7 +69,9 @@ try {
             'event_id' => $eventId,
             'event_status' => $current['status'],
             'in_progress' => $latestInProgress,
-            'exact_targets' => $exactTargets,
+            'exact_prize_name' => $exactTargets['prize_name'] ?? 'ピッタリ',
+            'exact_targets' => $exactTargets['targets'] ?? [],
+            'exact_prizes' => $exactTargets['prizes'] ?? [],
             'exact_matches' => $exactMatches,
             'activity' => $activity,
             'fetched_at' => nowIso()
@@ -83,7 +87,9 @@ try {
         'in_progress' => $latestInProgress,
         'shoot_power_ranking' => buildGroupedRanking($spCompleted, 'max_value'),
         'win_streak_ranking' => buildGroupedRanking($wsActive, 'win_count'),
-        'exact_targets' => $exactTargets,
+        'exact_prize_name' => $exactTargets['prize_name'] ?? 'ピッタリ',
+        'exact_targets' => $exactTargets['targets'] ?? [],
+        'exact_prizes' => $exactTargets['prizes'] ?? [],
         'exact_matches' => $exactMatches,
         'activity' => $activity,
         'fetched_at' => nowIso()

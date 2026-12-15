@@ -296,57 +296,229 @@ function eventCsvPath(string $eventId, string $fileName): string {
     return EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . $fileName;
 }
 
+function normalizeExactPrizeEntries($decoded): array {
+    $entries = [];
+    if (is_array($decoded) && array_key_exists('prizes', $decoded) && is_array($decoded['prizes'])) {
+        foreach ($decoded['prizes'] as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $pName = trim((string)($item['prize_name'] ?? ''));
+            if ($pName === '') {
+                $pName = 'ピッタリ';
+            }
+            $rawNums = is_array($item['targets'] ?? null) ? $item['targets'] : [];
+            $nums = [];
+            foreach ($rawNums as $v) {
+                if (is_int($v) || (is_string($v) && preg_match('/^\d+$/', trim($v)))) {
+                    $num = (int)$v;
+                    if ($num > 0 && !in_array($num, $nums, true)) {
+                        $nums[] = $num;
+                    }
+                }
+            }
+            sort($nums, SORT_NUMERIC);
+            if (true) {
+                $entries[] = [
+                    'prize_name' => $pName,
+                    'targets' => $nums,
+                ];
+            }
+            if (count($entries) >= 5) {
+                break;
+            }
+        }
+    } elseif (is_array($decoded)) {
+        $rawTargets = array_key_exists('targets', $decoded) && is_array($decoded['targets'])
+            ? $decoded['targets']
+            : (array_is_list($decoded) ? $decoded : []);
+        $pName = trim((string)($decoded['prize_name'] ?? ''));
+        if ($pName === '') {
+            $pName = 'ピッタリ';
+        }
+        $nums = [];
+        foreach ($rawTargets as $v) {
+            if (is_int($v) || (is_string($v) && preg_match('/^\d+$/', trim($v)))) {
+                $num = (int)$v;
+                if ($num > 0 && !in_array($num, $nums, true)) {
+                    $nums[] = $num;
+                }
+            }
+        }
+        sort($nums, SORT_NUMERIC);
+        if (!empty($nums) || $pName !== 'ピッタリ') {
+            $entries[] = [
+                'prize_name' => $pName,
+                'targets' => $nums,
+            ];
+        }
+    }
+
+    if (empty($entries)) {
+        $entries[] = [
+            'prize_name' => 'ピッタリ',
+            'targets' => [],
+        ];
+    }
+    return array_slice($entries, 0, 5);
+}
+
 function getExactTargets(string $eventId): array {
     $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
     $file = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId . DIRECTORY_SEPARATOR . 'exact_targets.json';
     if (!file_exists($file)) {
-        return [];
+        return [
+            'prize_name' => 'ピッタリ',
+            'targets' => [],
+            'prizes' => [
+                ['prize_name' => 'ピッタリ', 'targets' => []]
+            ],
+        ];
     }
     $decoded = json_decode((string)file_get_contents($file), true);
-    if (!is_array($decoded)) {
-        return [];
-    }
-    $out = [];
-    foreach ($decoded as $v) {
-        if (is_int($v) || (is_string($v) && preg_match('/^\d+$/', trim($v)))) {
-            $num = (int)$v;
-            if ($num > 0 && !in_array($num, $out, true)) {
-                $out[] = $num;
+    $prizes = normalizeExactPrizeEntries($decoded);
+    $first = $prizes[0] ?? ['prize_name' => 'ピッタリ', 'targets' => []];
+    $allTargets = [];
+    foreach ($prizes as $pr) {
+        foreach ($pr['targets'] as $t) {
+            if (!in_array($t, $allTargets, true)) {
+                $allTargets[] = $t;
             }
         }
     }
-    sort($out, SORT_NUMERIC);
-    return $out;
+    sort($allTargets, SORT_NUMERIC);
+    return [
+        'prize_name' => $first['prize_name'],
+        'targets' => $allTargets,
+        'prizes' => $prizes,
+    ];
 }
 
-function saveExactTargets(string $eventId, array $targets): array {
+function saveExactTargets(string $eventId, array $targets, string $prizeName = 'ピッタリ', array $prizesInput = []): array {
     $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', $eventId);
     $dir = EVENTS_DIR . DIRECTORY_SEPARATOR . $safeId;
     if (!is_dir($dir)) {
         mkdir($dir, 0777, true);
     }
-    $clean = [];
-    foreach ($targets as $v) {
-        $s = trim((string)$v);
-        if ($s !== '' && preg_match('/^\d+$/', $s)) {
-            $num = (int)$s;
-            if ($num > 0 && !in_array($num, $clean, true)) {
-                $clean[] = $num;
+
+    $normalizedPrizes = [];
+    if (!empty($prizesInput)) {
+        foreach ($prizesInput as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $pName = trim((string)($item['prize_name'] ?? ''));
+            if ($pName === '') {
+                $pName = 'ピッタリ';
+            }
+            $rawNums = is_array($item['targets'] ?? null) ? $item['targets'] : [];
+            $nums = [];
+            foreach ($rawNums as $v) {
+                $s = trim((string)$v);
+                if ($s !== '' && preg_match('/^\d+$/', $s)) {
+                    $num = (int)$s;
+                    if ($num > 0 && !in_array($num, $nums, true)) {
+                        $nums[] = $num;
+                    }
+                }
+            }
+            sort($nums, SORT_NUMERIC);
+            if (true) {
+                $normalizedPrizes[] = [
+                    'prize_name' => $pName,
+                    'targets' => $nums,
+                ];
+            }
+            if (count($normalizedPrizes) >= 5) {
+                break;
             }
         }
     }
-    sort($clean, SORT_NUMERIC);
+
+    if (empty($normalizedPrizes)) {
+        $cleanPrizeName = trim($prizeName);
+        if ($cleanPrizeName === '') {
+            $cleanPrizeName = 'ピッタリ';
+        }
+        $clean = [];
+        foreach ($targets as $v) {
+            $s = trim((string)$v);
+            if ($s !== '' && preg_match('/^\d+$/', $s)) {
+                $num = (int)$s;
+                if ($num > 0 && !in_array($num, $clean, true)) {
+                    $clean[] = $num;
+                }
+            }
+        }
+        sort($clean, SORT_NUMERIC);
+        $normalizedPrizes[] = [
+            'prize_name' => $cleanPrizeName,
+            'targets' => $clean,
+        ];
+    }
+
+    $first = $normalizedPrizes[0];
+    $allTargets = [];
+    foreach ($normalizedPrizes as $pr) {
+        foreach ($pr['targets'] as $t) {
+            if (!in_array($t, $allTargets, true)) {
+                $allTargets[] = $t;
+            }
+        }
+    }
+    sort($allTargets, SORT_NUMERIC);
+
+    $payload = [
+        'prize_name' => $first['prize_name'],
+        'targets' => $allTargets,
+        'prizes' => $normalizedPrizes,
+    ];
     $file = $dir . DIRECTORY_SEPARATOR . 'exact_targets.json';
-    file_put_contents($file, json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    file_put_contents($file, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     touchEventActivity($eventId);
-    return $clean;
+    return $payload;
 }
 
-function findExactMatches(array $spRows, array $targets): array {
-    if (empty($targets)) {
+function findExactMatches(array $spRows, $targetsConfig): array {
+    $prizes = [];
+    if (is_array($targetsConfig) && !empty($targetsConfig['prizes']) && is_array($targetsConfig['prizes'])) {
+        $prizes = $targetsConfig['prizes'];
+    } else {
+        $targets = is_array($targetsConfig) && array_key_exists('targets', $targetsConfig)
+            ? (array)$targetsConfig['targets']
+            : (array)$targetsConfig;
+        $prizeName = is_array($targetsConfig) && !empty($targetsConfig['prize_name'])
+            ? (string)$targetsConfig['prize_name']
+            : 'ピッタリ';
+        if (!empty($targets)) {
+            $prizes[] = ['prize_name' => $prizeName, 'targets' => $targets];
+        }
+    }
+
+    // 数値 -> 該当する賞名のリスト（複数賞で同数値を設定している場合にも対応）
+    $valueToPrizes = [];
+    foreach ($prizes as $pr) {
+        $pName = trim((string)($pr['prize_name'] ?? ''));
+        if ($pName === '') {
+            $pName = 'ピッタリ';
+        }
+        foreach ((array)($pr['targets'] ?? []) as $t) {
+            $num = (int)$t;
+            if ($num > 0) {
+                if (!isset($valueToPrizes[$num])) {
+                    $valueToPrizes[$num] = [];
+                }
+                if (!in_array($pName, $valueToPrizes[$num], true)) {
+                    $valueToPrizes[$num][] = $pName;
+                }
+            }
+        }
+    }
+
+    if (empty($valueToPrizes)) {
         return [];
     }
-    $targetSet = array_flip($targets);
+
     $matches = [];
     foreach ($spRows as $r) {
         if (($r['is_deleted'] ?? 'false') === 'true') {
@@ -361,17 +533,36 @@ function findExactMatches(array $spRows, array $targets): array {
             $raw = trim((string)($r["shot{$i}_value"] ?? ''));
             if ($raw !== '' && preg_match('/^\d+$/', $raw)) {
                 $val = (int)$raw;
-                if (isset($targetSet[$val])) {
-                    $matchedShots[] = [
-                        'shot_number' => $i,
-                        'value' => $val,
-                        'is_provisional' => false
-                    ];
+                if (isset($valueToPrizes[$val])) {
+                    $shotTime = trim((string)($r["shot{$i}_at"] ?? ''));
+                    $resolvedTime = $shotTime !== '' ? $shotTime : (string)($r['completed_at'] ?? ($r['updated_at'] ?? ''));
+                    foreach ($valueToPrizes[$val] as $pName) {
+                        $prizeTargetList = [];
+                        foreach ($prizes as $prItem) {
+                            $prNameItem = trim((string)($prItem['prize_name'] ?? ''));
+                            if ($prNameItem === '') {
+                                $prNameItem = 'ピッタリ';
+                            }
+                            if ($prNameItem === $pName) {
+                                $prizeTargetList = array_values((array)($prItem['targets'] ?? []));
+                                break;
+                            }
+                        }
+                        $matchedShots[] = [
+                            'prize_name' => $pName,
+                            'prize_targets' => $prizeTargetList,
+                            'shot_number' => $i,
+                            'value' => $val,
+                            'shot_at' => $resolvedTime,
+                            'is_provisional' => false
+                        ];
+                    }
                 }
             }
         }
         if (!empty($matchedShots)) {
             $item = $r;
+            $item['prize_name'] = (string)($matchedShots[0]['prize_name'] ?? 'ピッタリ');
             $item['matched_shots'] = $matchedShots;
             $item['matched_values'] = array_values(array_unique(array_map(static fn($m) => $m['value'], $matchedShots)));
             $matches[] = $item;

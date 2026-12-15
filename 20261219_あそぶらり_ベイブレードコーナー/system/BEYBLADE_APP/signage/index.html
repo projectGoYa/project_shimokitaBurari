@@ -17,7 +17,7 @@
     .bey-marquee-track {
       display: flex;
       width: max-content;
-      animation: beyMarqueeScroll 24s linear infinite;
+      animation: beyMarqueeScroll 60s linear infinite;
     }
     .bey-marquee-track:hover {
       animation-play-state: paused;
@@ -65,7 +65,7 @@
     <section id="exact-prize-box" class="p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 border border-amber-400/60 space-y-2.5 sm:space-y-3 overflow-hidden min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span class="text-xs font-black text-amber-300 tracking-wider">🎯 ピッタリ賞</span>
+          <span id="signage-exact-prize-label" class="text-xs font-black text-amber-300 tracking-wider">🎯 ピッタリ賞</span>
           <div id="signage-exact-targets" class="flex flex-wrap gap-1.5"></div>
         </div>
         <span class="text-[11px] text-amber-200/80">達成者テロップ</span>
@@ -200,47 +200,143 @@
       `).join('');
     }
 
-    function renderExactPrizeSignage(targets, matches) {
+    const SIGNAGE_ROTATING_EMOJIS = ['🔥', '💎', '🌟', '💜', '🍀'];
+    const signageCustomSlotMap = new Map();
+    let stagedExactPrizeName = 'ピッタリ';
+    let stagedExactPrizes = [];
+
+    function ensureSignageCustomSlot(prizeName) {
+      const cleanName = String(prizeName || '').trim() || 'ピッタリ';
+      if (cleanName === 'ピッタリ') return -1;
+      if (!signageCustomSlotMap.has(cleanName)) {
+        signageCustomSlotMap.set(cleanName, signageCustomSlotMap.size);
+      }
+      return signageCustomSlotMap.get(cleanName);
+    }
+
+    function getSignagePrizeEmoji(prizeName, customSlotIndex = null) {
+      const cleanName = String(prizeName || '').trim() || 'ピッタリ';
+      if (cleanName === 'ピッタリ') {
+        return '🎯';
+      }
+      const slot = (typeof customSlotIndex === 'number' && customSlotIndex >= 0)
+        ? customSlotIndex
+        : ensureSignageCustomSlot(cleanName);
+      const idx = slot % SIGNAGE_ROTATING_EMOJIS.length;
+      return SIGNAGE_ROTATING_EMOJIS[idx];
+    }
+
+    function formatSignageDateTime(raw) {
+      if (!raw) return '';
+      const d = new Date(String(raw).trim());
+      if (Number.isNaN(d.getTime())) return String(raw);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function renderExactPrizeSignage(targets, matches, prizeName = 'ピッタリ', prizes = []) {
       const box = document.getElementById('exact-prize-box');
+      const labelEl = document.getElementById('signage-exact-prize-label');
       const targetsEl = document.getElementById('signage-exact-targets');
       const matchesEl = document.getElementById('signage-exact-matches');
 
-      const tList = Array.isArray(targets) ? targets : [];
+      const prizeList = Array.isArray(prizes) && prizes.length > 0
+        ? prizes.slice(0, 5).map((pr) => ({
+            prize_name: String(pr.prize_name || 'ピッタリ').trim() || 'ピッタリ',
+            targets: Array.isArray(pr.targets) ? pr.targets : []
+          }))
+        : [{
+            prize_name: String(prizeName || 'ピッタリ').trim() || 'ピッタリ',
+            targets: Array.isArray(targets) ? targets : []
+          }];
+
+      signageCustomSlotMap.clear();
+      let sigCustomCounter = 0;
+      prizeList.forEach((pr) => {
+        const pName = pr.prize_name || 'ピッタリ';
+        if (pName !== 'ピッタリ' && !signageCustomSlotMap.has(pName)) {
+          signageCustomSlotMap.set(pName, sigCustomCounter++);
+        }
+      });
+
+      const activePrizes = prizeList.filter((pr) => Array.isArray(pr.targets) && pr.targets.length > 0);
       const mList = Array.isArray(matches) ? matches : [];
 
       box.classList.remove('hidden');
 
-      if (tList.length === 0) {
-        targetsEl.innerHTML = '<span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-bold text-xs">ピッタリ賞は設定されていません</span>';
-        matchesEl.innerHTML = '<div class="px-4 text-xs text-slate-400">現在ピッタリ賞の対象数値が設定されていないため、達成者テロップは表示されません。</div>';
+      let activeCustomSlot = 0;
+      const activePrizesWithSlot = activePrizes.map((pr) => {
+        const pName = pr.prize_name || 'ピッタリ';
+        const customSlot = (pName === 'ピッタリ')
+          ? -1
+          : (signageCustomSlotMap.has(pName) ? signageCustomSlotMap.get(pName) : activeCustomSlot++);
+        return { ...pr, prize_name: pName, _customSlot: customSlot };
+      });
+
+      if (labelEl) {
+        if (activePrizesWithSlot.length === 1) {
+          const only = activePrizesWithSlot[0];
+          const em = getSignagePrizeEmoji(only.prize_name, only._customSlot);
+          labelEl.textContent = `${em} ${only.prize_name}賞`;
+        } else {
+          labelEl.textContent = '🏆 特別賞・ピッタリ賞';
+        }
+      }
+
+      if (activePrizesWithSlot.length === 0) {
+        targetsEl.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-bold text-xs">賞の目標数値は設定されていません</span>`;
+        matchesEl.innerHTML = `<div class="px-4 text-xs text-slate-400">現在賞の対象数値が設定されていないため、達成者テロップは表示されません。</div>`;
         return;
       }
 
-      targetsEl.innerHTML = tList
-        .map(n => `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs">${BeyApp.escapeHtml(n)}</span>`)
-        .join('');
+      targetsEl.innerHTML = activePrizesWithSlot.map((pr) => {
+        const pName = pr.prize_name || 'ピッタリ';
+        const em = getSignagePrizeEmoji(pName, pr._customSlot);
+        const numsText = pr.targets.map(n => BeyApp.escapeHtml(n)).join(', ');
+        return `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs">${em} ${BeyApp.escapeHtml(pName)}: ${numsText}</span>`;
+      }).join('');
 
       if (mList.length === 0) {
-        matchesEl.innerHTML = '<div class="px-4 text-xs text-amber-200/70">まだピッタリ達成者はいません</div>';
+        const prizeNamesLabel = activePrizes.map(pr => `${pr.prize_name}賞`).join('・');
+        matchesEl.innerHTML = `<div class="px-4 text-xs text-amber-200/70">まだ${BeyApp.escapeHtml(prizeNamesLabel)}の達成者はいません</div>`;
         return;
       }
 
-      const itemsHtml = mList.map(m => {
-        const hitValues = (m.matched_shots || [])
-          .map(s => `${BeyApp.escapeHtml(s.value)}（${BeyApp.escapeHtml(s.shot_number)}投目${s.is_provisional ? '・測定中' : ''}）`)
-          .join(' / ');
+      // 設定されている賞の一覧マップ（賞名 -> 目標値配列）
+      const configuredPrizeMap = new Map();
+      prizeList.forEach((pr) => {
+        const pName = String(pr.prize_name || 'ピッタリ').trim() || 'ピッタリ';
+        const tArr = Array.isArray(pr.targets) ? pr.targets : [];
+        if (!configuredPrizeMap.has(pName)) {
+          configuredPrizeMap.set(pName, tArr);
+        }
+      });
+
+      const itemsHtml = mList.map((m) => {
+        const fallbackTime = formatSignageDateTime(m.completed_at || m.updated_at || '');
+        const shots = Array.isArray(m.matched_shots) ? m.matched_shots : [];
+        const hitValues = shots.map((s) => {
+          const sPrize = String(s.prize_name || m.prize_name || 'ピッタリ').trim() || 'ピッタリ';
+          const sEmoji = getSignagePrizeEmoji(sPrize);
+          const shotTime = formatSignageDateTime(s.shot_at || m.completed_at || m.updated_at || '');
+          const timePart = shotTime ? `・${BeyApp.escapeHtml(shotTime)}` : '';
+          const pTargets = Array.isArray(s.prize_targets) && s.prize_targets.length > 0
+            ? s.prize_targets
+            : (configuredPrizeMap.get(sPrize) || []);
+          const targetSuffix = pTargets.length > 0 ? `[設定値: ${pTargets.map(v => BeyApp.escapeHtml(v)).join(', ')}]` : '';
+          return `${sEmoji} ${BeyApp.escapeHtml(sPrize)} ${BeyApp.escapeHtml(s.value)}${targetSuffix}（${BeyApp.escapeHtml(s.shot_number)}投目${timePart}${s.is_provisional ? '・測定中' : ''}）`;
+        }).join(' / ');
         return `
           <span class="inline-flex items-center gap-2 px-5 text-sm md:text-base font-black whitespace-nowrap">
-            <span class="text-amber-300">🎯</span>
             <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
             <span class="text-white">${BeyApp.escapeHtml(m.participant_name)}</span>
             <span class="text-slate-400">-</span>
-            <span class="text-amber-300 font-mono">ピッタリ ${hitValues || '-'}</span>
+            <span class="text-amber-300 font-mono">${hitValues || '-'}${fallbackTime ? ` [${BeyApp.escapeHtml(fallbackTime)}]` : ''}</span>
           </span>
         `;
       }).join('<span class="text-amber-500/50 px-2 font-black select-none">✦</span>');
 
-      const durationSec = Math.max(14, mList.length * 7);
+      const durationSec = 60;
       matchesEl.innerHTML = `
         <div class="bey-marquee-track items-center" style="animation-duration: ${durationSec}s;">
           <div class="flex items-center shrink-0">${itemsHtml}<span class="text-amber-500/50 px-4 font-black select-none">✦</span></div>
@@ -260,11 +356,13 @@
         if (!data.has_current) {
           lastKnownEventId = '';
           lastKnownVersion = 0;
+          stagedExactPrizeName = 'ピッタリ';
           stagedExactTargets = [];
+          stagedExactPrizes = [];
           stagedExactMatches = [];
           document.getElementById('signage-event-title').textContent = '現在メイン（開催中）のイベントはありません';
           document.getElementById('signage-event-meta').textContent = '';
-          renderExactPrizeSignage(stagedExactTargets, stagedExactMatches);
+          renderExactPrizeSignage(stagedExactTargets, stagedExactMatches, stagedExactPrizeName, stagedExactPrizes);
           renderLiveBox([], '');
           return;
         }
@@ -277,7 +375,9 @@
         document.getElementById('last-updated-label').textContent = `最終更新: ${data.fetched_at}`;
 
         // ランキング描画とあわせてピッタリ賞も反映（途中反映によるネタバレ防止）
+        stagedExactPrizeName = (data.exact_prize_name && String(data.exact_prize_name).trim()) || 'ピッタリ';
         stagedExactTargets = Array.isArray(data.exact_targets) ? data.exact_targets : [];
+        stagedExactPrizes = Array.isArray(data.exact_prizes) ? data.exact_prizes : [];
         stagedExactMatches = Array.isArray(data.exact_matches) ? data.exact_matches : [];
 
         latestShootPowerRanking = Array.isArray(data.shoot_power_ranking) ? data.shoot_power_ranking : [];
@@ -285,7 +385,7 @@
 
         renderLiveBox(data.in_progress, data.fetched_at);
         renderSignageRankings();
-        renderExactPrizeSignage(stagedExactTargets, stagedExactMatches);
+        renderExactPrizeSignage(stagedExactTargets, stagedExactMatches, stagedExactPrizeName, stagedExactPrizes);
       } catch (e) {
         console.error(e);
       } finally {

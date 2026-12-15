@@ -38,8 +38,11 @@ try {
         $inProgressAll = array_values(array_filter($activeRows, static fn($r) => $r['status'] === 'in_progress'));
         $myInProgress = array_values(array_filter($inProgressAll, static fn($r) => $r['client_ip'] === $clientIp));
 
-        $exactTargets = getExactTargets($eventId);
-        $exactMatches = findExactMatches($activeRows, $exactTargets);
+        $exactConfig = getExactTargets($eventId);
+        $exactTargets = $exactConfig['targets'];
+        $exactPrizeName = $exactConfig['prize_name'];
+        $exactPrizes = $exactConfig['prizes'];
+        $exactMatches = findExactMatches($activeRows, $exactConfig);
         $rankingGroups = buildGroupedRanking($completed, 'max_value');
 
         $listRows = $includeDeleted ? $rows : $activeRows;
@@ -51,7 +54,9 @@ try {
             'in_progress_all' => $inProgressAll,
             'my_in_progress' => $myInProgress[0] ?? null,
             'ranking_groups' => $rankingGroups,
+            'exact_prize_name' => $exactPrizeName,
             'exact_targets' => $exactTargets,
+            'exact_prizes' => $exactPrizes,
             'exact_matches' => $exactMatches,
             'activity' => getEventActivityMeta($eventId)
         ]);
@@ -69,17 +74,31 @@ try {
     if ($action === 'set_exact_targets') {
         $lock = acquireLock("evt_{$eventId}_exact_targets");
         try {
-            $rawTargets = $input['targets'] ?? [];
-            if (!is_array($rawTargets)) {
-                jsonResponse(false, ['error' => 'ピッタリ賞の指定形式が不正です。'], 400);
+            $rawPrizes = $input['prizes'] ?? null;
+            if ($rawPrizes !== null) {
+                if (!is_array($rawPrizes)) {
+                    jsonResponse(false, ['error' => '賞の設定形式が不正です。'], 400);
+                }
+                if (count($rawPrizes) > 5) {
+                    jsonResponse(false, ['error' => '賞は最大5個まで設定できます。'], 400);
+                }
+                $savedConfig = saveExactTargets($eventId, [], 'ピッタリ', $rawPrizes);
+            } else {
+                $rawTargets = $input['targets'] ?? [];
+                if (!is_array($rawTargets)) {
+                    jsonResponse(false, ['error' => 'ピッタリ賞の指定形式が不正です。'], 400);
+                }
+                $prizeName = trim((string)($input['prize_name'] ?? 'ピッタリ'));
+                $savedConfig = saveExactTargets($eventId, $rawTargets, $prizeName);
             }
-            $saved = saveExactTargets($eventId, $rawTargets);
             $spRows = array_map('normalizeShootPowerRow', readCsvValidated($csvFile, 'shoot_power'));
             $activeRows = array_values(array_filter($spRows, static fn($r) => $r['is_deleted'] === 'false'));
-            $exactMatches = findExactMatches($activeRows, $saved);
+            $exactMatches = findExactMatches($activeRows, $savedConfig);
 
             jsonResponse(true, [
-                'exact_targets' => $saved,
+                'exact_prize_name' => $savedConfig['prize_name'],
+                'exact_targets' => $savedConfig['targets'],
+                'exact_prizes' => $savedConfig['prizes'],
                 'exact_matches' => $exactMatches,
                 'activity' => getEventActivityMeta($eventId)
             ]);

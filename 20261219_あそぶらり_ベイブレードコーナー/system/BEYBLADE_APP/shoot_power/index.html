@@ -91,20 +91,6 @@
           </div>
         </div>
 
-        <div class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-1">
-            <h2 class="font-bold text-sm text-amber-300">ピッタリ賞 目標値設定（複数指定可・サイネージ連動）</h2>
-            <span class="text-[11px] text-slate-400">例: 12345, 20000</span>
-          </div>
-          <form id="form-exact-targets" class="flex flex-col sm:flex-row gap-2">
-            <input type="text" id="input-exact-targets" placeholder="好きな整数をカンマ/スペース区切りで複数入力可能" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono font-bold">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0">
-              ピッタリ賞を保存
-            </button>
-          </form>
-          <div id="exact-targets-chips" class="flex flex-wrap gap-1.5 pt-1"></div>
-        </div>
-
         <div id="start-panel" class="space-y-3 border-t border-slate-800 pt-4">
           <h2 class="font-bold text-base">1. 参加者を選択して測定開始</h2>
           <div class="flex flex-col sm:flex-row gap-2">
@@ -113,6 +99,25 @@
               測定開始
             </button>
           </div>
+        </div>
+
+        <div id="exact-prize-settings-box" class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <h2 class="font-bold text-sm text-amber-300">賞・目標値 設定（最大5個・サイネージ連動）</h2>
+            <span class="text-[11px] text-slate-400">賞名空欄時は「ピッタリ」／数値はカンマ・スペース区切りで複数可</span>
+          </div>
+          <form id="form-exact-targets" class="space-y-2.5">
+            <div id="exact-prize-rows" class="space-y-2"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" id="btn-add-prize-row" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-bold text-xs">
+                ＋ 賞を追加（最大5個）
+              </button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0">
+                賞設定を保存
+              </button>
+            </div>
+          </form>
+          <div id="exact-targets-chips" class="flex flex-wrap gap-1.5 pt-1"></div>
         </div>
 
         <!-- 測定中パネル -->
@@ -179,13 +184,13 @@
 
       <section class="lg:col-span-5 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-5 min-w-0">
         <div class="space-y-2.5">
-          <h2 class="font-bold text-base border-b border-slate-800 pb-2 text-amber-300">ピッタリ賞 達成者</h2>
-          <div id="sp-exact-matches-list" class="space-y-2"></div>
+          <h2 class="font-bold text-base border-b border-slate-800 pb-2">シュートパワー TOP5（同点折りたたみ）</h2>
+          <div id="sp-ranking-list" class="space-y-2.5"></div>
         </div>
 
         <div class="space-y-2.5">
-          <h2 class="font-bold text-base border-b border-slate-800 pb-2">シュートパワー TOP5（同点折りたたみ）</h2>
-          <div id="sp-ranking-list" class="space-y-2.5"></div>
+          <h2 class="font-bold text-base border-b border-slate-800 pb-2 text-amber-300">ピッタリ賞 達成者</h2>
+          <div id="sp-exact-matches-list" class="space-y-2"></div>
         </div>
       </section>
     </div>
@@ -870,39 +875,185 @@
       }
     });
 
-    function renderExactTargets(targets) {
-      const list = Array.isArray(targets) ? targets : [];
-      document.getElementById('input-exact-targets').value = list.join(', ');
+    const ROTATING_PRIZE_EMOJIS = ['🔥', '💎', '🌟', '💜', '🍀'];
+    const customPrizeSlotMap = new Map();
+
+    function ensureCustomPrizeSlot(prizeName) {
+      const cleanName = String(prizeName || '').trim() || 'ピッタリ';
+      if (cleanName === 'ピッタリ') return -1;
+      if (!customPrizeSlotMap.has(cleanName)) {
+        customPrizeSlotMap.set(cleanName, customPrizeSlotMap.size);
+      }
+      return customPrizeSlotMap.get(cleanName);
+    }
+
+    function getPrizeEmoji(prizeName, customSlotIndex = null) {
+      const cleanName = String(prizeName || '').trim() || 'ピッタリ';
+      if (cleanName === 'ピッタリ') {
+        return '🎯';
+      }
+      const slot = (typeof customSlotIndex === 'number' && customSlotIndex >= 0)
+        ? customSlotIndex
+        : ensureCustomPrizeSlot(cleanName);
+      const idx = slot % ROTATING_PRIZE_EMOJIS.length;
+      return ROTATING_PRIZE_EMOJIS[idx];
+    }
+    const MAX_PRIZE_SLOTS = 5;
+    let draftPrizes = [{ prize_name: 'ピッタリ', targets: [] }];
+
+
+
+    function formatShortDateTime(raw) {
+      if (!raw) return '';
+      const d = new Date(String(raw).trim());
+      if (Number.isNaN(d.getTime())) return String(raw);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function syncDraftPrizesFromDom() {
+      const rows = Array.from(document.querySelectorAll('#exact-prize-rows [data-prize-row]'));
+      if (rows.length === 0) return;
+      draftPrizes = rows.slice(0, MAX_PRIZE_SLOTS).map((row) => {
+        const nameEl = row.querySelector('[data-prize-name]');
+        const targetsEl = row.querySelector('[data-prize-targets]');
+        const pName = (nameEl ? nameEl.value : '').trim() || 'ピッタリ';
+        const rawNums = (targetsEl ? targetsEl.value : '').split(/[,、\s]+/).map(s => s.trim()).filter(Boolean);
+        return {
+          prize_name: pName,
+          targets: rawNums
+        };
+      });
+    }
+
+    function renderPrizeEditorRows() {
+      const rowsEl = document.getElementById('exact-prize-rows');
+      const addBtn = document.getElementById('btn-add-prize-row');
+      if (!rowsEl) return;
+
+      const list = draftPrizes.length > 0 ? draftPrizes.slice(0, MAX_PRIZE_SLOTS) : [{ prize_name: '', targets: [] }];
+      rowsEl.innerHTML = list.map((item, idx) => {
+        const trimmedName = String(item.prize_name || '').trim();
+        const inputVal = (trimmedName === '' || trimmedName === 'ピッタリ') ? '' : trimmedName;
+        const targetStr = Array.isArray(item.targets) ? item.targets.join(', ') : '';
+        const removeBtn = list.length > 1
+          ? `<button type="button" data-remove-prize="${idx}" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-900/70 border border-slate-700 text-xs text-rose-300 shrink-0">削除</button>`
+          : '';
+        return `
+          <div data-prize-row="${idx}" class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 grid sm:grid-cols-12 gap-2 items-end">
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] text-slate-400 mb-1">賞 ${idx + 1} の名前（空欄→ピッタリ）</label>
+              <input type="text" data-prize-name value="${BeyApp.escapeHtml(inputVal)}" placeholder="ピッタリ" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold placeholder:text-slate-600">
+            </div>
+            <div class="sm:col-span-6">
+              <label class="block text-[11px] text-slate-400 mb-1">目標値（複数可）</label>
+              <input type="text" data-prize-targets value="${BeyApp.escapeHtml(targetStr)}" placeholder="例: 12345, 20000" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono font-bold">
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+              ${removeBtn}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (addBtn) {
+        addBtn.disabled = list.length >= MAX_PRIZE_SLOTS;
+        addBtn.textContent = list.length >= MAX_PRIZE_SLOTS
+          ? `上限（${MAX_PRIZE_SLOTS}個）に達しました`
+          : `＋ 賞を追加（${list.length}/${MAX_PRIZE_SLOTS}）`;
+      }
+
+      rowsEl.querySelectorAll('[data-remove-prize]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          syncDraftPrizesFromDom();
+          const rmIdx = parseInt(btn.getAttribute('data-remove-prize'), 10);
+          draftPrizes = draftPrizes.filter((_, i) => i !== rmIdx);
+          if (draftPrizes.length === 0) {
+            draftPrizes = [{ prize_name: 'ピッタリ', targets: [] }];
+          }
+          renderPrizeEditorRows();
+        });
+      });
+    }
+
+    document.getElementById('btn-add-prize-row').addEventListener('click', () => {
+      syncDraftPrizesFromDom();
+      if (draftPrizes.length >= MAX_PRIZE_SLOTS) return;
+      draftPrizes.push({ prize_name: 'ピッタリ', targets: [] });
+      renderPrizeEditorRows();
+    });
+
+    function renderExactTargets(targets, prizeName = 'ピッタリ', prizes = []) {
+      const hasActiveInput = !!document.activeElement && !!document.activeElement.closest('#exact-prize-rows');
+      const normalized = Array.isArray(prizes) && prizes.length > 0
+        ? prizes.slice(0, MAX_PRIZE_SLOTS).map((pr) => ({
+            prize_name: String(pr.prize_name || 'ピッタリ').trim() || 'ピッタリ',
+            targets: Array.isArray(pr.targets) ? pr.targets : []
+          }))
+        : [{
+            prize_name: String(prizeName || 'ピッタリ').trim() || 'ピッタリ',
+            targets: Array.isArray(targets) ? targets : []
+          }];
+
+      customPrizeSlotMap.clear();
+      let customCounter = 0;
+      normalized.forEach((pr) => {
+        const pName = pr.prize_name || 'ピッタリ';
+        if (pName !== 'ピッタリ' && !customPrizeSlotMap.has(pName)) {
+          customPrizeSlotMap.set(pName, customCounter++);
+        }
+      });
+
+      if (!hasActiveInput) {
+        draftPrizes = normalized;
+        renderPrizeEditorRows();
+      }
+
       const chipsEl = document.getElementById('exact-targets-chips');
-      if (list.length === 0) {
-        chipsEl.innerHTML = '<span class="text-xs text-slate-500">ピッタリ賞の数値は未設定です</span>';
+      const allChipItems = [];
+      let spCustomSlot = 0;
+      normalized.forEach((pr) => {
+        const pName = pr.prize_name || 'ピッタリ';
+        const slot = (pName === 'ピッタリ') ? -1 : (customPrizeSlotMap.has(pName) ? customPrizeSlotMap.get(pName) : spCustomSlot++);
+        const tList = Array.isArray(pr.targets) ? pr.targets : [];
+        tList.forEach((num) => {
+          const emoji = getPrizeEmoji(pName, slot);
+          allChipItems.push(`<span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-mono font-bold text-xs">${emoji} ${BeyApp.escapeHtml(pName)} ${BeyApp.escapeHtml(num)}</span>`);
+        });
+      });
+
+      if (allChipItems.length === 0) {
+        chipsEl.innerHTML = `<span class="text-xs text-slate-500">賞の目標数値は未設定です</span>`;
         return;
       }
-      chipsEl.innerHTML = list.map(num =>
-        `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-mono font-bold text-xs">🎯 ${BeyApp.escapeHtml(num)}</span>`
-      ).join('');
+      chipsEl.innerHTML = allChipItems.join('');
     }
 
     function renderExactMatches(matches) {
       const container = document.getElementById('sp-exact-matches-list');
       if (!matches || matches.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center bg-slate-800/50 rounded-xl">ピッタリ賞達成者はまだいません</div>';
+        container.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center bg-slate-800/50 rounded-xl">達成者はまだいません</div>`;
         return;
       }
-      container.innerHTML = matches.map(m => {
-        const shotsText = (m.matched_shots || []).map(s =>
-          `${s.shot_number}投目: ${s.value}${s.is_provisional ? '（測定中）' : ''}`
-        ).join(' / ');
+      container.innerHTML = matches.map((m) => {
+        const doneAt = formatShortDateTime(m.completed_at || m.updated_at || '');
+        const shots = Array.isArray(m.matched_shots) ? m.matched_shots : [];
+        const primaryPrize = String((shots[0] && shots[0].prize_name) || m.prize_name || 'ピッタリ').trim() || 'ピッタリ';
+        const primaryEmoji = getPrizeEmoji(primaryPrize);
+        const shotsText = shots.map((s) => {
+          const sPrize = String(s.prize_name || primaryPrize).trim() || 'ピッタリ';
+          const sEmoji = getPrizeEmoji(sPrize);
+          const t = formatShortDateTime(s.shot_at || m.completed_at || m.updated_at || '');
+          return `${sEmoji} ${BeyApp.escapeHtml(sPrize)} ${s.shot_number}投目: ${s.value}${t ? `（${t}）` : ''}`;
+        }).join(' / ');
         return `
-          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div>
-              <div class="text-sm font-bold">
-                <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
-                ${BeyApp.escapeHtml(m.participant_name)}
-              </div>
-              <div class="text-xs text-amber-200 font-mono mt-0.5">🎯 ${BeyApp.escapeHtml(shotsText)}</div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/50 min-w-0">
+            <div class="text-sm font-bold">
+              <span class="text-sky-400 font-mono">No.${BeyApp.escapeHtml(m.entry_number)}</span>
+              ${BeyApp.escapeHtml(m.participant_name)}
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs shrink-0">ピッタリ!</span>
+            <div class="text-xs text-amber-200 font-mono mt-0.5">${shotsText}</div>
+            ${doneAt ? `<div class="text-[11px] text-slate-400 font-mono mt-0.5">確定: ${BeyApp.escapeHtml(doneAt)}</div>` : ''}
           </div>
         `;
       }).join('');
@@ -933,7 +1084,7 @@
           `<option value="${BeyApp.escapeHtml(p.participant_id)}">[No.${BeyApp.escapeHtml(p.entry_number)}] ${BeyApp.escapeHtml(p.name)}</option>`
         ).join('') || '<option value="">参加者が未登録です</option>';
 
-        renderExactTargets(spData.exact_targets);
+        renderExactTargets(spData.exact_targets, spData.exact_prize_name, spData.exact_prizes);
         renderExactMatches(spData.exact_matches);
         BeyApp.renderRankingGroups(
           document.getElementById('sp-ranking-list'),
@@ -998,12 +1149,25 @@
     document.getElementById('form-exact-targets').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentEvent) return;
-      const raw = document.getElementById('input-exact-targets').value;
-      const tokens = raw.split(/[,、\s]+/).map(s => s.trim()).filter(Boolean);
-      const invalid = tokens.filter(t => !/^\d+$/.test(t) || parseInt(t, 10) <= 0);
-      if (invalid.length > 0) {
-        showError(new Error(`ピッタリ賞には1以上の半角整数を指定してください（不正な入力: ${invalid.join(', ')}）`));
+      syncDraftPrizesFromDom();
+      if (draftPrizes.length > MAX_PRIZE_SLOTS) {
+        showError(new Error(`賞は最大${MAX_PRIZE_SLOTS}個まで設定できます。`));
         return;
+      }
+      const prizesPayload = [];
+      for (let i = 0; i < draftPrizes.length; i++) {
+        const item = draftPrizes[i];
+        const pName = String(item.prize_name || '').trim() || 'ピッタリ';
+        const tokens = Array.isArray(item.targets) ? item.targets : [];
+        const invalid = tokens.filter(t => !/^\d+$/.test(t) || parseInt(t, 10) <= 0);
+        if (invalid.length > 0) {
+          showError(new Error(`「${pName}」の目標値には1以上の半角整数を指定してください（不正な入力: ${invalid.join(', ')}）`));
+          return;
+        }
+        prizesPayload.push({
+          prize_name: pName,
+          targets: tokens
+        });
       }
       clearError();
       try {
@@ -1012,9 +1176,9 @@
           body: JSON.stringify({
             action: 'set_exact_targets',
             event_id: currentEvent.event_id,
-            targets: tokens
+            prizes: prizesPayload
           })
-        }, { busyMessage: 'ピッタリ賞目標値を保存中...' });
+        }, { busyMessage: '賞設定を保存中...' });
         await loadState();
       } catch (err) {
         showError(err);
@@ -1062,6 +1226,10 @@
     function renderActivePanel() {
       const startPanel = document.getElementById('start-panel');
       const activePanel = document.getElementById('active-panel');
+      const prizeBox = document.getElementById('exact-prize-settings-box');
+      if (prizeBox && activePanel && prizeBox.parentElement === activePanel.parentElement) {
+        activePanel.insertAdjacentElement('afterend', prizeBox);
+      }
       if (!activeRecord) {
         manualInputMode = false;
         startPanel.classList.remove('hidden');
