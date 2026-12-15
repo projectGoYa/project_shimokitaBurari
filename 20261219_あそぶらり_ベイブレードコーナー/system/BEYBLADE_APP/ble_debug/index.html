@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BLE受信ログビューア | BEYBLADE X</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-7xl mx-auto p-6 space-y-5">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <a href="../shoot_power/index.html" class="text-xs text-slate-400 hover:text-white">← シュートパワー測定画面</a>
+          <span class="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold">別タブ・リアルタイム受信ログ</span>
+        </div>
+        <h1 class="text-2xl font-black mt-1">BLE 受信ログビューア</h1>
+        <p class="text-xs text-slate-400 mt-0.5">受信した全パケットを表示し、測定画面で実際の測定値として記録されたパケット・バイト位置だけに色付けします。</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-autoscroll" checked class="accent-indigo-500">
+          自動スクロール
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-recorded-only" class="accent-emerald-500">
+          測定値記録のみ表示
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chk-dryfire-only" class="accent-amber-500">
+          空撃ちのみ表示
+        </label>
+        <button id="btn-clear-logs" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold">
+          ログをクリア
+        </button>
+      </div>
+    </header>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+      <div class="flex flex-wrap items-center gap-4">
+        <span>受信件数: <strong id="log-count" class="font-mono text-white">0</strong> 件</span>
+        <span>測定値として記録: <strong id="recorded-count" class="font-mono text-emerald-300">0</strong> 件</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-[11px]">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-emerald-500/30 border border-emerald-400 inline-block"></span>
+          <span class="text-emerald-300 font-bold">測定画面で記録されたシュートパワー（該当2バイト LE）</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-amber-500/30 border border-amber-400 inline-block"></span>
+          <span class="text-amber-300 font-bold">空撃ちシュートパワー（該当2バイト LE）</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-slate-800 border border-slate-700 inline-block"></span>
+          <span class="text-slate-400">未採用・その他受信ログ</span>
+        </span>
+      </div>
+    </div>
+
+    <div id="log-list" class="space-y-2.5"></div>
+  </div>
+
+  <script>
+    const CHANNEL_NAME = 'beyblade_ble_debug_v1';
+    const STORAGE_KEY = 'beyblade_ble_debug_logs_v1';
+    const MAX_STORED_LOGS = 1000;
+
+    let logs = [];
+    let bc = null;
+
+    function parsePageEntriesWithOffsets(bytes) {
+      const entries = [];
+      for (let idx = 0; idx <= bytes.length - 136; idx++) {
+        let hasFullBlock = true;
+        for (let k = 0; k < 8; k++) {
+          if (bytes[idx + 17 * k] !== (0xb0 + k)) {
+            hasFullBlock = false;
+            break;
+          }
+        }
+        if (hasFullBlock) {
+          const slots = [];
+          for (let k = 0; k < 6; k++) {
+            const pageTag = 0xb0 + k;
+            const pageStart = idx + 17 * k;
+            for (let off = 0; off < 16; off += 2) {
+              const pos = pageStart + 1 + off;
+              const lo = bytes[pos];
+              const hi = bytes[pos + 1];
+              const rpm = lo | (hi << 8);
+              slots.push({ tag: pageTag, start: pos, end: pos + 1, lo, hi, rpm });
+            }
+          }
+          const p6Start = idx + 17 * 6;
+          for (const off of [0, 2]) {
+            const pos = p6Start + 1 + off;
+            const lo = bytes[pos];
+            const hi = bytes[pos + 1];
+            const rpm = lo | (hi << 8);
+            slots.push({ tag: 0xb6, start: pos, end: pos + 1, lo, hi, rpm });
+          }
+          const storedCount = bytes[p6Start + 1 + 10] | (bytes[p6Start + 1 + 11] << 8);
+          const limit = (storedCount >= 1 && storedCount <= 50) ? storedCount : slots.length;
+          return slots.slice(0, limit).filter(s => s.rpm >= 500 && s.rpm <= 25000);
+        }
+      }
+
+      for (let idx = 0; idx + 16 < bytes.length; idx++) {
+        const tag = bytes[idx];
+        if (tag >= 0xb0 && tag <= 0xb6) {
+          const maxPairEnd = (tag === 0xb6) ? 4 : 16;
+          for (let off = 0; off < maxPairEnd; off += 2) {
+            const pos = idx + 1 + off;
+            const lo = bytes[pos];
+            const hi = bytes[pos + 1];
+            if (lo === 0x00 && hi === 0x00) continue;
+            const rpm = lo | (hi << 8);
+            if (rpm >= 500 && rpm <= 25000) {
+              entries.push({ tag, start: pos, end: pos + 1, lo, hi, rpm });
+            }
+          }
+        }
+      }
+      return entries;
+    }
+
+    function findRecordedByteSpan(hexStr, recordedValue) {
+      if (!hexStr) return { bytes: [], selectedEntry: null };
+      const clean = hexStr.replace(/[^0-9a-fA-F]/g, '');
+      const bytes = [];
+      for (let i = 0; i + 1 < clean.length; i += 2) {
+        bytes.push(parseInt(clean.slice(i, i + 2), 16));
+      }
+      const isHeaderA0 = (bytes.length === 17 && bytes[0] === 0xa0);
+      if (isHeaderA0) return { bytes, selectedEntry: null };
+
+      const entries = parsePageEntriesWithOffsets(bytes);
+      if (entries.length === 0) return { bytes, selectedEntry: null };
+
+      if (typeof recordedValue === 'number' && recordedValue > 0) {
+        for (let k = entries.length - 1; k >= 0; k--) {
+          if (entries[k].rpm === recordedValue) {
+            return { bytes, selectedEntry: entries[k] };
+          }
+        }
+      }
+      return { bytes, selectedEntry: entries[entries.length - 1] };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function isDryFireShootPowerItem(item) {
+      if (!item || item.isRecorded) return false;
+      if (item.isDryFire === false) return false;
+      if (typeof item.parsedVal !== 'number' || item.parsedVal < 500 || item.parsedVal > 25000) return false;
+      if (item.isDryFire === true) return true;
+      return String(item.statusNote || '').includes('空撃ち');
+    }
+
+    function renderByteDump(bytes, highlightMode, selectedEntry) {
+      if (!bytes || bytes.length === 0) {
+        return '<span class="text-slate-500">（バイト列なし）</span>';
+      }
+
+      return bytes.map((b, idx) => {
+        const hexByte = b.toString(16).padStart(2, '0');
+        const isHighlighted = Boolean(
+          highlightMode &&
+          selectedEntry &&
+          idx >= selectedEntry.start &&
+          idx <= selectedEntry.end
+        );
+        if (isHighlighted && highlightMode === 'recorded') {
+          return `<span title="idx=${idx} (0x${hexByte}) / 測定値として記録されたシュートパワー" class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 border border-emerald-400 font-bold">${hexByte}</span>`;
+        }
+        if (isHighlighted && highlightMode === 'dryfire') {
+          return `<span title="idx=${idx} (0x${hexByte}) / 空撃ち検出シュートパワー" class="inline-block px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-200 border border-amber-400 font-bold">${hexByte}</span>`;
+        }
+        return `<span title="idx=${idx} (0x${hexByte})" class="inline-block px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-400">${hexByte}</span>`;
+      }).join(' ');
+    }
+
+    function renderLogs() {
+      const recordedOnly = document.getElementById('chk-recorded-only').checked;
+      const dryfireOnly = document.getElementById('chk-dryfire-only').checked;
+      const autoScroll = document.getElementById('chk-autoscroll').checked;
+      const listEl = document.getElementById('log-list');
+
+      const totalCount = logs.length;
+      const recordedCount = logs.filter(item => Boolean(item.isRecorded)).length;
+      document.getElementById('log-count').textContent = String(totalCount);
+      document.getElementById('recorded-count').textContent = String(recordedCount);
+
+      let filtered = logs;
+      if (recordedOnly && dryfireOnly) {
+        filtered = logs.filter(item => Boolean(item.isRecorded) || isDryFireShootPowerItem(item));
+      } else if (recordedOnly) {
+        filtered = logs.filter(item => Boolean(item.isRecorded));
+      } else if (dryfireOnly) {
+        filtered = logs.filter(item => isDryFireShootPowerItem(item));
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="p-8 text-center text-xs text-slate-500 bg-slate-900/60 border border-slate-800 rounded-2xl">表示対象の受信ログはありません。シュートパワー測定画面で BLE 接続・受信を行うとここに全ログが表示されます。</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item, index) => {
+        const isRecorded = Boolean(item.isRecorded);
+        const isDryFire = isDryFireShootPowerItem(item);
+        const recVal = item.recordedValue ?? item.parsedVal ?? null;
+        const { bytes, selectedEntry } = findRecordedByteSpan(item.hex || '', recVal);
+
+        let cardClass = 'p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2';
+        let highlightMode = '';
+        if (isRecorded) {
+          cardClass = 'p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/60 space-y-2';
+          highlightMode = 'recorded';
+        } else if (isDryFire) {
+          cardClass = 'p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/50 space-y-2';
+          highlightMode = 'dryfire';
+        }
+
+        const shotNoText = item.recordedShotNumber ? `（${item.recordedShotNumber}投目に記録）` : '（記録済）';
+        let statusBadge = '';
+        if (isRecorded) {
+          statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-mono font-black text-xs">⚡ 記録されたシュートパワー: ${recVal} ${shotNoText}</span>`;
+        } else if (isDryFire) {
+          statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-mono font-bold text-xs">🌀 空撃ちシュートパワー: ${item.parsedVal}</span>`;
+        }
+
+        const noteClass = isDryFire
+          ? 'text-[11px] font-mono font-bold text-amber-300'
+          : 'text-[11px] font-mono text-slate-400';
+
+        return `
+          <div class="${cardClass}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono text-slate-500">#${index + 1}</span>
+                <span class="font-mono text-slate-300">${escapeHtml(item.timeStr || '')}</span>
+                ${statusBadge}
+                ${item.uuid ? `<span class="font-mono text-[11px] text-sky-400">ch=${escapeHtml(item.uuid)}</span>` : ''}
+                ${item.len !== undefined ? `<span class="font-mono text-[11px] text-slate-400">len=${escapeHtml(String(item.len))}</span>` : ''}
+              </div>
+              ${item.statusNote ? `<span class="${noteClass}">${escapeHtml(item.statusNote)}</span>` : ''}
+            </div>
+
+            <div class="font-mono text-xs leading-relaxed break-all bg-slate-950/80 border border-slate-800/90 rounded-lg p-2.5">
+              ${renderByteDump(bytes, highlightMode, selectedEntry)}
+            </div>
+
+            ${item.rawText ? `<div class="text-[11px] font-mono text-slate-400 break-all">${escapeHtml(item.rawText)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      if (autoScroll) {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      }
+    }
+
+    function saveLogsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      } catch (_) {}
+    }
+
+    function appendLogEntry(entry) {
+      const normalized = {
+        id: entry.id || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        timeStr: entry.timeStr || new Date().toLocaleTimeString('ja-JP', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0'),
+        uuid: entry.uuid || '',
+        len: entry.len,
+        hex: entry.hex || '',
+        parsedVal: entry.parsedVal ?? null,
+        isDryFire: entry.isDryFire,
+        isRecorded: Boolean(entry.isRecorded),
+        recordedValue: entry.recordedValue ?? null,
+        recordedShotNumber: entry.recordedShotNumber ?? null,
+        rawText: entry.rawText || '',
+        statusNote: entry.statusNote || ''
+      };
+      const existingIdx = logs.findIndex(x => x && x.id === normalized.id);
+      if (existingIdx >= 0) {
+        logs[existingIdx] = { ...logs[existingIdx], ...normalized };
+      } else {
+        logs.push(normalized);
+        if (logs.length > MAX_STORED_LOGS) {
+          logs = logs.slice(-MAX_STORED_LOGS);
+        }
+      }
+      saveLogsToStorage();
+      renderLogs();
+    }
+
+    function markLogRecorded(packetId, recordedValue, recordedShotNumber = null) {
+      if (!packetId) return;
+      let changed = false;
+      logs = logs.map(item => {
+        if (item && item.id === packetId) {
+          changed = true;
+          return {
+            ...item,
+            isRecorded: true,
+            recordedValue,
+            recordedShotNumber
+          };
+        }
+        return item;
+      });
+      if (changed) {
+        saveLogsToStorage();
+        renderLogs();
+      }
+    }
+
+    function loadInitialLogs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            logs = parsed;
+          }
+        }
+      } catch (_) {}
+      renderLogs();
+    }
+
+    document.getElementById('btn-clear-logs').addEventListener('click', () => {
+      logs = [];
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+      renderLogs();
+    });
+
+    document.getElementById('chk-autoscroll').addEventListener('change', renderLogs);
+    document.getElementById('chk-recorded-only').addEventListener('change', renderLogs);
+    document.getElementById('chk-dryfire-only').addEventListener('change', renderLogs);
+
+    if ('BroadcastChannel' in window) {
+      bc = new BroadcastChannel(CHANNEL_NAME);
+      bc.onmessage = (ev) => {
+        if (!ev || !ev.data) return;
+        if (ev.data.type === 'clear') {
+          logs = [];
+          renderLogs();
+          return;
+        }
+        if (ev.data.type === 'log' && ev.data.entry) {
+          appendLogEntry(ev.data.entry);
+          return;
+        }
+        if (ev.data.type === 'mark_recorded') {
+          markLogRecorded(ev.data.id, ev.data.recordedValue, ev.data.recordedShotNumber ?? null);
+        }
+      };
+    }
+
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY) {
+        loadInitialLogs();
+      }
+    });
+
+    loadInitialLogs();
+  </script>
+</body>
+</html>

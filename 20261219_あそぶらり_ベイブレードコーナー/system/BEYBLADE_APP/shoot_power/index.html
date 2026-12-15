@@ -64,14 +64,31 @@
 
     <div class="grid lg:grid-cols-12 gap-6">
       <section class="lg:col-span-7 bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-5">
-        <div class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-xs text-slate-400">ベイバトルパス接続状態</div>
-            <div id="ble-status-text" class="text-sm font-bold text-amber-300">未接続（手入力モード待機 / BLE接続確認前）</div>
+        <div id="ble-status-box" class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="ble-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span class="text-xs text-slate-400">ベイバトルパス接続状態（対象: <span class="font-mono text-slate-200">BEYBLADE_TOOL01</span> のみ）</span>
+                <span id="shoot-ready-badge" class="inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-slate-700/80 text-slate-300 border border-slate-600">シュート不可（待機中）</span>
+                <a href="../ble_debug/index.html" target="_blank" rel="noopener noreferrer" title="BLE受信ログを別タブで開く" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/90 hover:bg-slate-700 border border-slate-600/80 text-[11px] font-medium text-sky-300 transition">
+                  受信ログ↗
+                </a>
+              </div>
+              <div id="ble-status-text" class="text-sm font-bold text-amber-300">未接続（手入力モード待機 / BEYBLADE_TOOL01 接続前）</div>
+              <p class="text-[11px] text-slate-400 leading-snug pt-0.5">
+                ※ ベイバトルパスとのBluetooth接続機能はまだ動作が不安定な場合があります。接続が切れる・読み取れない際は手動入力をご利用くださいますようご了承願います。
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-ble-connect" type="button" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
+                BEYBLADE_TOOL01 に接続
+              </button>
+              <button id="btn-ble-disconnect" type="button" class="hidden px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200">
+                切断
+              </button>
+            </div>
           </div>
-          <button id="btn-ble-connect" type="button" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
-            BLE接続テスト / 接続確認
-          </button>
         </div>
 
         <div class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
@@ -180,6 +197,8 @@
     let activeRecord = null;
     let recoveryChecked = false;
     let lastRetryFn = null;
+    let measurementStartedAt = 0;
+    let manualInputMode = false;
 
     function showError(err, retryFn = null) {
       lastRetryFn = retryFn;
@@ -196,20 +215,658 @@
       if (lastRetryFn) lastRetryFn();
     });
 
-    // Web Bluetooth API 接続テスト枠（実機パケット解析時に拡張）
-    document.getElementById('btn-ble-connect').addEventListener('click', async () => {
+    const TARGET_BLE_DEVICE_NAME = 'BEYBLADE_TOOL01';
+    const BLE_UUID_STORAGE_KEY = 'bey_ble_optional_services';
+    const KNOWN_BLE_SERVICE_UUIDS = [
+      '55c40000-f8eb-11ec-b939-0242ac120002'
+    ];
+    let bleDevice = null;
+    let bleServer = null;
+    let bleSubscribedCharacteristics = [];
+
+    function parseOptionalServiceUuids() {
+      return [...KNOWN_BLE_SERVICE_UUIDS];
+    }
+
+    function isManualInputLocked() {
+      return Boolean(activeRecord && activeRecord.status === 'in_progress' && manualInputMode && !isBleDeviceConnected());
+    }
+
+    function syncBleConnectButtonLock() {
+      const connectBtn = document.getElementById('btn-ble-connect');
+      if (!connectBtn) return;
+      const locked = isManualInputLocked();
+      connectBtn.disabled = locked;
+      if (locked) {
+        connectBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        connectBtn.title = 'マニュアル入力中は接続できません（記録確定または取消後に接続可能）';
+      } else {
+        connectBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        connectBtn.title = '';
+      }
+    }
+
+    function setBleUiState(state, detailMessage = '') {
+      const box = document.getElementById('ble-status-box');
+      const dot = document.getElementById('ble-status-dot');
       const statusEl = document.getElementById('ble-status-text');
+      const connectBtn = document.getElementById('btn-ble-connect');
+      const disconnectBtn = document.getElementById('btn-ble-disconnect');
+
+      if (state === 'connected') {
+        box.className = 'p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/70 flex flex-wrap items-center justify-between gap-3 transition';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
+        statusEl.className = 'text-sm font-bold text-emerald-300';
+        statusEl.textContent = detailMessage || `接続中: ${TARGET_BLE_DEVICE_NAME}`;
+        connectBtn.textContent = '再接続 / 確認';
+        disconnectBtn.classList.remove('hidden');
+      } else if (state === 'connecting') {
+        box.className = 'p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/50 flex flex-wrap items-center justify-between gap-3 transition';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-400 animate-ping shrink-0';
+        statusEl.className = 'text-sm font-bold text-indigo-300';
+        statusEl.textContent = detailMessage || `${TARGET_BLE_DEVICE_NAME} を検索・接続中...`;
+        disconnectBtn.classList.add('hidden');
+      } else if (state === 'error') {
+        box.className = 'p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/60 flex flex-wrap items-center justify-between gap-3 transition';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0';
+        statusEl.className = 'text-sm font-bold text-rose-300';
+        statusEl.textContent = detailMessage || `${TARGET_BLE_DEVICE_NAME} 接続エラー`;
+        connectBtn.textContent = `${TARGET_BLE_DEVICE_NAME} に接続`;
+        disconnectBtn.classList.add('hidden');
+      } else {
+        box.className = 'p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3 transition';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        statusEl.className = 'text-sm font-bold text-amber-300';
+        statusEl.textContent = detailMessage || `未接続（${TARGET_BLE_DEVICE_NAME} のみ接続可・手入力も併用可）`;
+        connectBtn.textContent = `${TARGET_BLE_DEVICE_NAME} に接続`;
+        disconnectBtn.classList.add('hidden');
+      }
+      syncBleConnectButtonLock();
+    }
+
+    const BLE_DEBUG_CHANNEL = 'beyblade_ble_debug_v1';
+    const BLE_DEBUG_STORAGE_KEY = 'beyblade_ble_debug_logs_v1';
+    const bleDebugChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(BLE_DEBUG_CHANNEL) : null;
+
+    function emitBleDebugPacket(entry) {
+      const now = Date.now();
+      const id = entry.id || `${now}_${Math.random().toString(36).slice(2, 8)}`;
+      const payload = {
+        id,
+        timeStr: new Date(now).toLocaleTimeString('ja-JP', { hour12: false }) + '.' + String(now % 1000).padStart(3, '0'),
+        uuid: entry.uuid || '',
+        len: entry.len,
+        hex: entry.hex || '',
+        parsedVal: entry.parsedVal ?? null,
+        isDryFire: Boolean(entry.isDryFire),
+        isRecorded: Boolean(entry.isRecorded),
+        recordedValue: entry.recordedValue ?? null,
+        recordedShotNumber: entry.recordedShotNumber ?? null,
+        rawText: entry.rawText || '',
+        statusNote: entry.statusNote || ''
+      };
+      try {
+        if (bleDebugChannel) {
+          bleDebugChannel.postMessage({ type: 'log', entry: payload });
+        }
+      } catch (_) {}
+      try {
+        const curRaw = localStorage.getItem(BLE_DEBUG_STORAGE_KEY);
+        const arr = curRaw ? JSON.parse(curRaw) : [];
+        const next = Array.isArray(arr) ? arr.concat(payload).slice(-1000) : [payload];
+        localStorage.setItem(BLE_DEBUG_STORAGE_KEY, JSON.stringify(next));
+      } catch (_) {}
+      return id;
+    }
+
+    function markBleDebugPacketRecorded(packetId, recordedValue, shotNumber = null) {
+      if (!packetId) return;
+      try {
+        if (bleDebugChannel) {
+          bleDebugChannel.postMessage({
+            type: 'mark_recorded',
+            id: packetId,
+            recordedValue,
+            recordedShotNumber: shotNumber
+          });
+        }
+      } catch (_) {}
+      try {
+        const curRaw = localStorage.getItem(BLE_DEBUG_STORAGE_KEY);
+        const arr = curRaw ? JSON.parse(curRaw) : [];
+        if (Array.isArray(arr)) {
+          const updated = arr.map(item => {
+            if (item && item.id === packetId) {
+              return {
+                ...item,
+                isRecorded: true,
+                recordedValue,
+                recordedShotNumber: shotNumber
+              };
+            }
+            return item;
+          });
+          localStorage.setItem(BLE_DEBUG_STORAGE_KEY, JSON.stringify(updated));
+        }
+      } catch (_) {}
+    }
+
+    function setBleDebugLog(msg) {
+      emitBleDebugPacket({ statusNote: msg });
+    }
+
+    function formatDataViewForLog(dataView) {
+      if (!dataView) return 'empty';
+      const bytes = new Uint8Array(dataView.buffer, dataView.byteOffset, dataView.byteLength);
+      const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes).replace(/[^\x20-\x7E]/g, '.');
+      return `len=${bytes.length} hex=[${hex}] ascii="${text}"`;
+    }
+
+    let lastBleAppliedAt = 0;
+    let lastBleShotSavedAt = 0;
+    let lastBleSavedRpm = 0;
+    let lastDryFireDetectedAt = 0;
+    let bleConnectedAt = 0;
+    let bleShotSaving = false;
+    let shootReadyTimer = null;
+
+    const STRING_RECOIL_COOLDOWN_MS = 3500;
+    const STRING_RETURN_MIN_RATIO = 0.55;
+    const BLE_CONNECT_SETTLE_MS = 1500;
+
+    function updateShootReadyIndicator() {
+      const badge = document.getElementById('shoot-ready-badge');
+      if (!badge) return;
+
+      const isMeasuring = Boolean(activeRecord && currentEvent && activeRecord.status === 'in_progress');
+      const count = activeRecord ? parseInt(activeRecord.attempt_count || '0', 10) : 0;
+      const now = Date.now();
+      const inSettle = bleConnectedAt > 0 && (now - bleConnectedAt) < BLE_CONNECT_SETTLE_MS;
+      const inCooldown = lastBleShotSavedAt > 0 && (now - lastBleShotSavedAt) < STRING_RECOIL_COOLDOWN_MS;
+
+      if (!isMeasuring || count >= 3) {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-slate-700/80 text-slate-300 border border-slate-600';
+        badge.textContent = 'シュート不可';
+        return;
+      }
+
+      if (bleShotSaving || inSettle || inCooldown) {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50';
+        badge.textContent = 'シュート不可（処理・待機中）';
+        return;
+      }
+
+      badge.className = 'inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      badge.textContent = 'シュート可能';
+    }
+
+    function scheduleShootReadyRefresh() {
+      if (shootReadyTimer) {
+        clearInterval(shootReadyTimer);
+        shootReadyTimer = null;
+      }
+      updateShootReadyIndicator();
+      shootReadyTimer = setInterval(() => {
+        updateShootReadyIndicator();
+        const now = Date.now();
+        const settleDone = !bleConnectedAt || (now - bleConnectedAt) >= BLE_CONNECT_SETTLE_MS;
+        const cooldownDone = !lastBleShotSavedAt || (now - lastBleShotSavedAt) >= STRING_RECOIL_COOLDOWN_MS;
+        if (settleDone && cooldownDone && !bleShotSaving) {
+          clearInterval(shootReadyTimer);
+          shootReadyTimer = null;
+        }
+      }, 150);
+    }
+
+    function getCurrentSessionMaxValue() {
+      if (!activeRecord) return 0;
+      const vals = [activeRecord.shot1_value, activeRecord.shot2_value, activeRecord.shot3_value]
+        .map(v => parseInt(String(v ?? ''), 10))
+        .filter(n => Number.isFinite(n) && n > 0);
+      if (vals.length > 0) return Math.max(...vals);
+      const maxVal = parseInt(String(activeRecord.max_value ?? ''), 10);
+      return Number.isFinite(maxVal) && maxVal > 0 ? maxVal : 0;
+    }
+
+    // BEYBLADE_TOOL01 ペイロード（a0 17B + b0..b7 136B [+ 70..73]）の分割通知再構成＆FIFOデコーダ
+    // 仕様:
+    // - b0..b5: 各17バイト（タグ1B + 8エントリ×2B LE = 48スロット）
+    // - b6: 先頭4バイト（データオフセット0..1, 2..3）がスロット49・50、オフセット4..5は00 00パディング、
+    //       オフセット6..7がハイスコア(LE)、オフセット8..9が総シュート回数(LE)、オフセット10..11が保存件数(LE, 最大50)
+    // - b7: チェックサムページ
+    let bleRxStreamBuffer = [];
+    let lastObservedTotalLaunches = null;
+    let lastObservedBulkySignature = '';
+
+    function decodeBulkyLaunchBlock(buf) {
+      if (!buf || buf.length < 136) return null;
+      for (let idx = 0; idx <= buf.length - 136; idx++) {
+        let isAlignedB0ToB7 = true;
+        for (let k = 0; k < 8; k++) {
+          if (buf[idx + 17 * k] !== (0xb0 + k)) {
+            isAlignedB0ToB7 = false;
+            break;
+          }
+        }
+        if (!isAlignedB0ToB7) continue;
+
+        // 全50スロットを順番通りに展開（b0..b5: 48スロット + b6先頭2スロット: 計50スロット）
+        const slots = [];
+        for (let k = 0; k < 6; k++) {
+          const p = idx + 17 * k + 1;
+          for (let off = 0; off < 16; off += 2) {
+            const rpm = buf[p + off] | (buf[p + off + 1] << 8);
+            slots.push({ tag: 0xb0 + k, offset: p + off, rpm });
+          }
+        }
+        const p6 = idx + 17 * 6 + 1;
+        for (const off of [0, 2]) {
+          const rpm = buf[p6 + off] | (buf[p6 + off + 1] << 8);
+          slots.push({ tag: 0xb6, offset: p6 + off, rpm });
+        }
+
+        const highScore = buf[p6 + 6] | (buf[p6 + 7] << 8);
+        const b6TotalLaunches = buf[p6 + 8] | (buf[p6 + 9] << 8);
+        const b6StoredCount = buf[p6 + 10] | (buf[p6 + 11] << 8);
+
+        let headerTotalLaunches = null;
+        if (idx >= 17 && buf[idx - 17] === 0xa0) {
+          const h = idx - 17;
+          headerTotalLaunches = buf[h + 9] | (buf[h + 10] << 8);
+        }
+
+        const totalLaunches = (headerTotalLaunches !== null && headerTotalLaunches > 0)
+          ? headerTotalLaunches
+          : b6TotalLaunches;
+
+        // 保存件数（1..50）に該当する末尾スロットが今回の最新シュート
+        let latestSlot = null;
+        if (b6StoredCount >= 1 && b6StoredCount <= 50) {
+          const candidate = slots[b6StoredCount - 1];
+          if (candidate && candidate.rpm > 0) {
+            latestSlot = candidate;
+          }
+        }
+        if (!latestSlot) {
+          for (let s = slots.length - 1; s >= 0; s--) {
+            if (slots[s].rpm > 0) {
+              latestSlot = slots[s];
+              break;
+            }
+          }
+        }
+
+        return {
+          blockStart: idx,
+          consumedUntil: idx + 136,
+          totalLaunches,
+          storedCount: b6StoredCount,
+          highScore,
+          latestSlot
+        };
+      }
+      return null;
+    }
+
+    function extractShootPowerFromBleData(dataView) {
+      if (!dataView || dataView.byteLength === 0) return null;
+      const bytes = Array.from(new Uint8Array(dataView.buffer, dataView.byteOffset, dataView.byteLength));
+
+      // 単独の17バイト状態通知（a0 3a 00 04... / a0 3a 00 00...）でシュート回数だけ更新
+      if (bytes.length === 17 && bytes[0] === 0xa0) {
+        const statusFlag = bytes[4];
+        const headerCount = bytes[9] | (bytes[10] << 8);
+        // ベイ装着時(statusFlag===0x04)や待機時に現在の総シュート回数を同期しておく
+        if (lastObservedTotalLaunches === null || statusFlag === 0x04) {
+          lastObservedTotalLaunches = headerCount;
+        }
+        // 直前の未完結ストリームバッファがあればクリア
+        bleRxStreamBuffer = [];
+        return null;
+      }
+
+      // 分割到着する通知パケットを連結して b0..b7（136バイト）を再構成
+      bleRxStreamBuffer.push(...bytes);
+      if (bleRxStreamBuffer.length > 512) {
+        bleRxStreamBuffer = bleRxStreamBuffer.slice(-512);
+      }
+
+      const decoded = decodeBulkyLaunchBlock(bleRxStreamBuffer);
+      if (!decoded) {
+        return null;
+      }
+
+      // 消費済み b0..b7 ブロックをバッファから破棄（後続の 70..73 パケットも掃除）
+      bleRxStreamBuffer = [];
+
+      if (!decoded.latestSlot) {
+        return null;
+      }
+
+      const rpm = decoded.latestSlot.rpm;
+      if (rpm < 500 || rpm > 25000) {
+        return null;
+      }
+
+      // 同じ総シュート回数・同じ内容の再送ブロックは除外（新シュート発生時のみ採用）
+      const sig = `${decoded.totalLaunches}:${decoded.storedCount}:${decoded.latestSlot.tag}:${decoded.latestSlot.offset}:${rpm}`;
+      if (sig === lastObservedBulkySignature) {
+        return null;
+      }
+      if (
+        lastObservedTotalLaunches !== null &&
+        decoded.totalLaunches > 0 &&
+        decoded.totalLaunches <= lastObservedTotalLaunches
+      ) {
+        return null;
+      }
+
+      lastObservedTotalLaunches = decoded.totalLaunches;
+      lastObservedBulkySignature = sig;
+      return rpm;
+    }
+
+    async function applyBleShootPowerValue(value, rawSignature = '', receivedAt = Date.now(), debugPacketId = '') {
+      const parsed = parseInt(String(value ?? ''), 10);
+      const MAX_VALID_SHOOT_POWER = 25000;
+      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_VALID_SHOOT_POWER) return;
+
+      // 測定開始（in_progress）前、または測定開始時刻より前に受信した値は無視
+      const isMeasuring = Boolean(activeRecord && currentEvent && activeRecord.status === 'in_progress');
+      if (!isMeasuring || !measurementStartedAt || receivedAt < measurementStartedAt) {
+        return;
+      }
+
+      const count = parseInt(activeRecord.attempt_count || '0', 10);
+      if (count >= 3) {
+        updateShootReadyIndicator();
+        return;
+      }
+
+      const now = Date.now();
+
+      // 接続直後のバッファ吐き出し（未接続時の空撃ち履歴など）を吸収
+      if (bleConnectedAt > 0 && (now - bleConnectedAt) < BLE_CONNECT_SETTLE_MS) {
+        return;
+      }
+
+      // 保存処理中は無視
+      if (bleShotSaving) {
+        return;
+      }
+
+      // 1投保存後のクールダウン（紐の巻き戻し・連続通知・バーストを次スロットへ入れない）
+      if (lastBleShotSavedAt > 0 && (now - lastBleShotSavedAt) < STRING_RECOIL_COOLDOWN_MS) {
+        return;
+      }
+
+      // 直近保存値と同一値が極端に短い間隔（同一パケット／バースト再送）で流れてくるケースのみ除外
+      if (lastBleSavedRpm > 0 && parsed === lastBleSavedRpm && (now - lastBleAppliedAt) < 1200) {
+        return;
+      }
+
+      // 同一セッション内の直近MAX値に対して極端に低い値（紐の巻き戻し等）や異常な急騰（2.5倍超）を除外
+      const sessionMax = getCurrentSessionMaxValue();
+      if (sessionMax > 0 && parsed < Math.floor(sessionMax * STRING_RETURN_MIN_RATIO)) {
+        return;
+      }
+      if (sessionMax > 0 && parsed > Math.floor(sessionMax * 2.5)) {
+        return;
+      }
+
+      // 同期的にロック・タイムスタンプを更新して並列到着による2連続保存を防止
+      bleShotSaving = true;
+      lastBleAppliedAt = now;
+      lastBleSavedRpm = parsed;
+      updateShootReadyIndicator();
+
+      const shotInput = document.getElementById('input-shot-val');
+      if (shotInput) {
+        shotInput.value = String(parsed);
+      }
+
+      if (BeyApp.canOpenPopup()) {
+        clearError();
+        try {
+          const res = await BeyApp.apiRequest('../api/shoot_power.php', {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'record_shot',
+              event_id: currentEvent.event_id,
+              entry_id: activeRecord.entry_id,
+              value: parsed
+            })
+          }, { busyMessage: `BLE受信値 (${parsed}) をCSVへ保存中...` });
+          activeRecord = res.record;
+          lastBleShotSavedAt = Date.now();
+          const savedShotNo = parseInt(activeRecord.attempt_count || '0', 10) || null;
+          markBleDebugPacketRecorded(debugPacketId, parsed, savedShotNo);
+          if (shotInput) shotInput.value = '';
+          renderActivePanel();
+          scheduleShootReadyRefresh();
+          setBleUiState('connected', `接続中: ${TARGET_BLE_DEVICE_NAME}（受信値 ${parsed} を適用・保存）`);
+        } catch (err) {
+          showError(err);
+        } finally {
+          bleShotSaving = false;
+          updateShootReadyIndicator();
+        }
+      } else {
+        bleShotSaving = false;
+        updateShootReadyIndicator();
+      }
+    }
+
+    async function subscribeBleNotifications(server) {
+      bleSubscribedCharacteristics = [];
+      let notifyCount = 0;
+      let totalChars = 0;
+      const errors = [];
+
+      try {
+        const services = await server.getPrimaryServices();
+        for (const service of services) {
+          try {
+            const chars = await service.getCharacteristics();
+            for (const ch of chars) {
+              totalChars++;
+              if (ch.properties && (ch.properties.notify || ch.properties.indicate)) {
+                try {
+                  await ch.startNotifications();
+                  const handler = (event) => {
+                    const receivedAt = Date.now();
+                    const attemptCount = activeRecord ? parseInt(activeRecord.attempt_count || '0', 10) : 0;
+                    const hasActiveSession = Boolean(activeRecord && currentEvent && activeRecord.status === 'in_progress' && measurementStartedAt && receivedAt >= measurementStartedAt);
+                    const isMeasuring = Boolean(hasActiveSession && attemptCount < 3);
+                    const isThreeShotsUnconfirmed = Boolean(hasActiveSession && attemptCount >= 3);
+                    let debugParsedVal = null;
+                    let isDryFireEvent = false;
+                    let statusNote = isMeasuring ? '' : (isThreeShotsUnconfirmed ? '3回完了・未確定（待機中）' : '待機中（未測定受信）');
+
+                    const dv = event.target.value;
+                    const bytesArr = dv ? Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)) : [];
+                    const hexStr = bytesArr.map(b => b.toString(16).padStart(2, '0')).join('');
+                    const rawParsedVal = extractShootPowerFromBleData(dv);
+
+                    if (rawParsedVal !== null) {
+                      const inInitialSettle = bleConnectedAt > 0 && (receivedAt - bleConnectedAt) < BLE_CONNECT_SETTLE_MS;
+                      if (inInitialSettle) {
+                        // 接続直後の履歴同期パケットは空撃ちとしてカウントしない
+                        statusNote = '接続直後の履歴同期（無視）';
+                      } else if (!isMeasuring) {
+                        // 待機中または3回測定済み（未確定）の空撃ちは1回のシュート動作につき1値のみ採用
+                        const inDryFireCooldown = lastDryFireDetectedAt > 0 && (receivedAt - lastDryFireDetectedAt) < STRING_RECOIL_COOLDOWN_MS;
+                        const dryFireLabel = isThreeShotsUnconfirmed ? '3回完了・未確定（空撃ち検出）' : '待機中（空撃ち検出）';
+                        const cooldownLabel = isThreeShotsUnconfirmed ? '3回完了・未確定（連続通知・無視）' : '待機中（連続通知・無視）';
+                        if (!inDryFireCooldown) {
+                          lastDryFireDetectedAt = receivedAt;
+                          debugParsedVal = rawParsedVal;
+                          isDryFireEvent = true;
+                          statusNote = dryFireLabel;
+                        } else {
+                          statusNote = cooldownLabel;
+                        }
+                      } else {
+                        debugParsedVal = rawParsedVal;
+                      }
+                    }
+
+                    const packetId = emitBleDebugPacket({
+                      uuid: ch.uuid,
+                      len: bytesArr.length,
+                      hex: hexStr,
+                      parsedVal: debugParsedVal,
+                      isDryFire: isDryFireEvent,
+                      isRecorded: false,
+                      statusNote,
+                      rawText: formatDataViewForLog(dv)
+                    });
+                    if (!isMeasuring) {
+                      return;
+                    }
+                    if (debugParsedVal !== null) {
+                      applyBleShootPowerValue(debugParsedVal, `${ch.uuid}:${debugParsedVal}:${hexStr}`, receivedAt, packetId);
+                    }
+                  };
+                  ch.addEventListener('characteristicvaluechanged', handler);
+                  bleSubscribedCharacteristics.push({ ch, handler });
+                  notifyCount++;
+                } catch (chErr) {
+                  errors.push(`${ch.uuid}: ${chErr.message || chErr}`);
+                }
+              }
+            }
+          } catch (svcErr) {
+            errors.push(`${service.uuid}: ${svcErr.message || svcErr}`);
+          }
+        }
+      } catch (err) {
+        errors.push(err.message || String(err));
+      }
+
+      // 通知購読完了時点を基準に短時間の settle 期間を設け、未接続時の空撃ちバッファを無視
+      bleConnectedAt = Date.now();
+      scheduleShootReadyRefresh();
+
+      if (notifyCount > 0) {
+        setBleDebugLog(`通知購読中 (${notifyCount}/${totalChars} char) — 接続直後の履歴データ吸収中...`);
+      } else {
+        setBleDebugLog(`通知(notify/indicate)対象が見つかりません (char=${totalChars}) ${errors.length ? '/ ' + errors.join(' | ') : ''}`);
+      }
+    }
+
+    function cleanupBleListenersAndTimers() {
+      for (const item of bleSubscribedCharacteristics) {
+        try {
+          if (item.ch && item.handler) {
+            item.ch.removeEventListener('characteristicvaluechanged', item.handler);
+          }
+        } catch (_) {}
+      }
+      bleSubscribedCharacteristics = [];
+      if (shootReadyTimer) {
+        clearInterval(shootReadyTimer);
+        shootReadyTimer = null;
+      }
+    }
+
+    function resetBleTransientStateForNewSessionOrConnect() {
+      lastBleAppliedAt = 0;
+      lastBleShotSavedAt = 0;
+      lastBleSavedRpm = 0;
+      lastDryFireDetectedAt = 0;
+      bleRxStreamBuffer = [];
+      lastObservedBulkySignature = '';
+      bleShotSaving = false;
+      bleConnectedAt = Date.now();
+      if (activeRecord && activeRecord.status === 'in_progress') {
+        measurementStartedAt = Date.now();
+      }
+      scheduleShootReadyRefresh();
+    }
+
+    function onBleDisconnected() {
+      cleanupBleListenersAndTimers();
+      bleServer = null;
+      bleConnectedAt = 0;
+      bleShotSaving = false;
+      bleRxStreamBuffer = [];
+      lastObservedTotalLaunches = null;
+      lastObservedBulkySignature = '';
+      setBleUiState('disconnected', `未接続（${TARGET_BLE_DEVICE_NAME} が切断されました）`);
+      updateShootReadyIndicator();
+    }
+
+    document.getElementById('btn-ble-disconnect').addEventListener('click', () => {
+      cleanupBleListenersAndTimers();
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+      }
+      onBleDisconnected();
+    });
+
+    window.addEventListener('pagehide', () => {
+      cleanupBleListenersAndTimers();
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        try { bleDevice.gatt.disconnect(); } catch (_) {}
+      }
+    });
+
+    document.getElementById('btn-ble-connect').addEventListener('click', async () => {
+      if (isManualInputLocked()) {
+        setBleUiState('disconnected', 'マニュアル入力中は接続できません（記録の確定または取消後に接続してください）');
+        return;
+      }
       if (!navigator.bluetooth) {
-        statusEl.textContent = 'このブラウザはWeb Bluetooth非対応です（手入力で継続可能）';
+        setBleUiState('error', 'このブラウザはWeb Bluetooth非対応です（手入力で継続可能）');
         return;
       }
       try {
-        statusEl.textContent = 'ベイバトルパスを検索中...';
-        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
-        statusEl.textContent = `接続確認OK: ${device.name || '名称未設定デバイス'}（実機パケット未確定のため数値入力も併用可）`;
-        statusEl.className = 'text-sm font-bold text-emerald-400';
+        setBleUiState('connecting', `${TARGET_BLE_DEVICE_NAME} の検索ダイアログを開いています...`);
+        const optionalServices = parseOptionalServiceUuids();
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: TARGET_BLE_DEVICE_NAME }],
+          optionalServices
+        });
+
+        if (!device || device.name !== TARGET_BLE_DEVICE_NAME) {
+          setBleUiState('error', `${TARGET_BLE_DEVICE_NAME} 以外のデバイス（${device?.name || '不明'}）は接続できません`);
+          return;
+        }
+
+        // 既存接続や古いリスナーを完全に破棄してから再接続する
+        cleanupBleListenersAndTimers();
+        if (bleDevice) {
+          bleDevice.removeEventListener('gattserverdisconnected', onBleDisconnected);
+          if (bleDevice.gatt && bleDevice.gatt.connected) {
+            try { bleDevice.gatt.disconnect(); } catch (_) {}
+          }
+        }
+
+        bleDevice = device;
+        bleServer = null;
+        bleConnectedAt = 0;
+        bleShotSaving = false;
+        bleDevice.removeEventListener('gattserverdisconnected', onBleDisconnected);
+        bleDevice.addEventListener('gattserverdisconnected', onBleDisconnected);
+
+        setBleUiState('connecting', `${TARGET_BLE_DEVICE_NAME} にGATT接続中...`);
+        bleServer = await bleDevice.gatt.connect();
+        await subscribeBleNotifications(bleServer);
+        resetBleTransientStateForNewSessionOrConnect();
+
+        setBleUiState('connected', `接続中: ${bleDevice.name}（データ受信待機中）`);
       } catch (e) {
-        statusEl.textContent = `BLE接続未完了: ${e.message}`;
+        cleanupBleListenersAndTimers();
+        bleServer = null;
+        bleConnectedAt = 0;
+        if (e && e.name === 'NotFoundError') {
+          setBleUiState('disconnected', `未接続（${TARGET_BLE_DEVICE_NAME} が選択されないか見つかりませんでした）`);
+        } else {
+          setBleUiState('error', `BLE接続未完了: ${e.message || e}`);
+        }
+        updateShootReadyIndicator();
       }
     });
 
@@ -313,6 +970,17 @@
         }).join('') || '<p class="text-xs text-slate-500 py-4 text-center">測定記録がありません</p>';
 
         activeRecord = spData.my_in_progress;
+        if (activeRecord && activeRecord.status === 'in_progress') {
+          if (!measurementStartedAt) {
+            measurementStartedAt = Date.now();
+          }
+          if (!isBleDeviceConnected()) {
+            manualInputMode = true;
+          }
+        } else if (!activeRecord) {
+          measurementStartedAt = 0;
+          manualInputMode = false;
+        }
 
         // 初回ロード時に未確定 in_progress があれば3択復旧モーダルを表示
         if (activeRecord && !recoveryChecked) {
@@ -367,6 +1035,16 @@
       document.getElementById('btn-rec-resume').onclick = () => {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+        measurementStartedAt = Date.now();
+        bleConnectedAt = Date.now();
+        lastBleAppliedAt = 0;
+        lastBleShotSavedAt = 0;
+        lastBleSavedRpm = 0;
+        bleRxStreamBuffer = [];
+        lastObservedBulkySignature = '';
+        bleShotSaving = false;
+        scheduleShootReadyRefresh();
+        manualInputMode = !isBleDeviceConnected();
         renderActivePanel();
       };
       document.getElementById('btn-rec-complete').onclick = async () => {
@@ -385,10 +1063,14 @@
       const startPanel = document.getElementById('start-panel');
       const activePanel = document.getElementById('active-panel');
       if (!activeRecord) {
+        manualInputMode = false;
         startPanel.classList.remove('hidden');
         activePanel.classList.add('hidden');
+        syncBleConnectButtonLock();
+        updateShootReadyIndicator();
         return;
       }
+      syncBleConnectButtonLock();
       startPanel.classList.add('hidden');
       activePanel.classList.remove('hidden');
 
@@ -405,11 +1087,29 @@
       shotInput.disabled = count >= 3;
       saveBtn.disabled = count >= 3;
       shotInput.placeholder = count >= 3 ? '3回測定完了（確定を押してください）' : `${count + 1}回目の測定値（整数）`;
+      updateShootReadyIndicator();
+    }
+
+    function isBleDeviceConnected() {
+      return Boolean(bleDevice && bleDevice.gatt && bleDevice.gatt.connected && bleServer);
     }
 
     document.getElementById('btn-start-session').addEventListener('click', async () => {
       const pid = document.getElementById('select-participant').value;
       if (!pid || !currentEvent) return;
+
+      let startedAsManual = false;
+      if (!isBleDeviceConnected()) {
+        const ok = await BeyApp.confirmAction({
+          title: '未接続のまま測定開始',
+          message: `${TARGET_BLE_DEVICE_NAME} が未接続です。マニュアル（手入力）での入力となりますが問題ないですか？`,
+          okText: 'マニュアル入力で開始',
+          badgeText: 'BLE未接続確認'
+        });
+        if (!ok) return;
+        startedAsManual = true;
+      }
+
       clearError();
       try {
         const res = await BeyApp.apiRequest('../api/shoot_power.php', {
@@ -417,7 +1117,19 @@
           body: JSON.stringify({ action: 'start', event_id: currentEvent.event_id, participant_id: pid })
         }, { busyMessage: '測定セッションを開始中...' });
         activeRecord = res.record;
+        measurementStartedAt = Date.now();
+        lastBleAppliedAt = 0;
+        lastBleShotSavedAt = 0;
+        lastBleSavedRpm = 0;
+        bleRxStreamBuffer = [];
+        lastObservedBulkySignature = '';
+        bleShotSaving = false;
+        scheduleShootReadyRefresh();
+        manualInputMode = startedAsManual;
         renderActivePanel();
+        if (manualInputMode) {
+          setBleUiState('disconnected', `マニュアル入力中（記録確定または取消まで ${TARGET_BLE_DEVICE_NAME} 接続不可）`);
+        }
       } catch (err) {
         showError(err);
       }
@@ -457,7 +1169,11 @@
           body: JSON.stringify({ action: 'complete', event_id: currentEvent.event_id, entry_id: entryId })
         }, { busyMessage: '記録を確定・ランキング更新中...' });
         activeRecord = null;
+        manualInputMode = false;
         await loadState();
+        if (!isBleDeviceConnected()) {
+          setBleUiState('disconnected');
+        }
       } catch (err) {
         showError(err, () => completeSession(entryId));
       }
@@ -471,7 +1187,11 @@
           body: JSON.stringify({ action: 'cancel', event_id: currentEvent.event_id, entry_id: entryId })
         }, { busyMessage: '測定を取消処理中...' });
         activeRecord = null;
+        manualInputMode = false;
         await loadState();
+        if (!isBleDeviceConnected()) {
+          setBleUiState('disconnected');
+        }
       } catch (err) {
         showError(err, () => cancelSession(entryId));
       }
@@ -495,6 +1215,7 @@
         }, { busyMessage: '測定記録を更新中...' });
         if (activeRecord && activeRecord.entry_id === entryId && action === 'delete') {
           activeRecord = null;
+          manualInputMode = false;
         }
         await loadState();
       } catch (err) {
@@ -522,6 +1243,7 @@
     });
 
     document.getElementById('chk-show-deleted').addEventListener('change', loadState);
+
 
     (async () => {
       await BeyApp.initScreenLock('shoot_power', (info, takeoverFn) => {
