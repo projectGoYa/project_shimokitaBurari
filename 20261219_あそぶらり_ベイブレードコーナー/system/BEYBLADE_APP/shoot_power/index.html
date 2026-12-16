@@ -5,6 +5,170 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>シュートパワー測定 | BEYBLADE X</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('bey_theme_mode') === 'light') {
+          document.documentElement.classList.add('theme-light');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style id="bey-theme-style">
+    html.theme-light body {
+      background-color: #f8fafc !important;
+      color: #0f172a !important;
+    }
+    html.theme-light .bg-slate-950 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-950\/90 { background-color: rgba(15, 23, 42, 0.55) !important; }
+    html.theme-light .bg-slate-950\/85 { background-color: rgba(15, 23, 42, 0.50) !important; }
+    html.theme-light .bg-slate-950\/80 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-950\/70 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-950\/60 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-900 { background-color: #ffffff !important; }
+    html.theme-light .bg-slate-900\/90 { background-color: rgba(255, 255, 255, 0.96) !important; }
+    html.theme-light .bg-slate-900\/80 { background-color: #ffffff !important; }
+    html.theme-light .bg-slate-900\/70 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-900\/60 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-800 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-800\/90 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-800\/80 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-800\/70 { background-color: #f1f5f9 !important; }
+    html.theme-light .bg-slate-800\/60 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-800\/50 { background-color: #f8fafc !important; }
+    html.theme-light .bg-slate-700 { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    html.theme-light .bg-slate-700\/80 { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    html.theme-light .hover\:bg-slate-700:hover { background-color: #e2e8f0 !important; }
+    html.theme-light .hover\:bg-slate-600:hover { background-color: #cbd5e1 !important; }
+    html.theme-light .hover\:bg-slate-800\/50:hover { background-color: #f1f5f9 !important; }
+
+    /* Signage exact prize & live measure cards in light mode */
+    html.theme-light #exact-prize-box {
+      background-image: none !important;
+      background-color: #ffffff !important;
+      border-color: #f59e0b !important;
+    }
+    html.theme-light #signage-exact-matches {
+      background-color: #fffbeb !important;
+      border-color: #fcd34d !important;
+    }
+    html.theme-light #live-measure-box {
+      background-image: none !important;
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light #live-measure-box.live-active {
+      background-image: none !important;
+      background-color: #ecfdf5 !important;
+      border-color: #10b981 !important;
+    }
+    html.theme-light #live-measure-box .live-card-fixed {
+      background-color: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light #live-measure-box.live-active .live-card-fixed {
+      background-color: #ffffff !important;
+      border-color: #34d399 !important;
+    }
+
+    /* Shoot power BLE status box in light mode (connecting / connected / error / idle) */
+    html.theme-light #ble-status-box.ble-state-connecting {
+      background-color: #eff6ff !important;
+      border-color: #60a5fa !important;
+    }
+    html.theme-light #ble-status-box.ble-state-connected {
+      background-color: #ecfdf5 !important;
+      border-color: #34d399 !important;
+    }
+    html.theme-light #ble-status-box.ble-state-error {
+      background-color: #fff1f2 !important;
+      border-color: #fb7185 !important;
+    }
+    html.theme-light #ble-status-box.ble-state-idle {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+    }
+
+    html.theme-light .border-slate-800 { border-color: #cbd5e1 !important; }
+    html.theme-light .border-slate-800\/90 { border-color: #cbd5e1 !important; }
+    html.theme-light .border-slate-800\/80 { border-color: #cbd5e1 !important; }
+    html.theme-light .border-slate-700 { border-color: #cbd5e1 !important; }
+    html.theme-light .border-slate-700\/70 { border-color: #cbd5e1 !important; }
+    html.theme-light .border-slate-600 { border-color: #94a3b8 !important; }
+    html.theme-light .border-slate-600\/80 { border-color: #94a3b8 !important; }
+
+    html.theme-light .text-slate-100 { color: #0f172a !important; }
+    html.theme-light .text-slate-200 { color: #1e293b !important; }
+    html.theme-light .text-slate-300 { color: #334155 !important; }
+    html.theme-light .text-slate-400 { color: #475569 !important; }
+    html.theme-light .text-slate-500 { color: #64748b !important; }
+    html.theme-light .text-slate-600 { color: #64748b !important; }
+    html.theme-light .text-white { color: #0f172a !important; }
+    html.theme-light .hover\:text-white:hover { color: #0284c7 !important; }
+
+    /* Accent badges & texts readable on light background */
+    html.theme-light .text-amber-300 { color: #b45309 !important; }
+    html.theme-light .text-amber-200 { color: #92400e !important; }
+    html.theme-light .text-amber-200\/80 { color: #92400e !important; }
+    html.theme-light .text-amber-200\/70 { color: #92400e !important; }
+    html.theme-light .bg-amber-950\/25 { background-color: #fffbeb !important; }
+    html.theme-light .bg-amber-500\/10 { background-color: #fffbeb !important; }
+    html.theme-light .bg-amber-500\/20 { background-color: #fef3c7 !important; }
+    html.theme-light .text-emerald-300 { color: #047857 !important; }
+    html.theme-light .text-emerald-200 { color: #065f46 !important; }
+    html.theme-light .text-emerald-400 { color: #059669 !important; }
+    html.theme-light .text-emerald-400\/80 { color: #047857 !important; }
+    html.theme-light .bg-emerald-950\/25,
+    html.theme-light .bg-emerald-950\/50 { background-color: #ecfdf5 !important; }
+    html.theme-light .text-sky-400 { color: #0284c7 !important; }
+    html.theme-light .text-sky-300 { color: #0369a1 !important; }
+    html.theme-light .hover\:text-sky-200:hover { color: #0284c7 !important; }
+    html.theme-light .text-indigo-300 { color: #1d4ed8 !important; }
+    html.theme-light .text-indigo-400 { color: #2563eb !important; }
+    html.theme-light .bg-indigo-950\/40 { background-color: #eff6ff !important; }
+    html.theme-light .text-blue-300 { color: #1d4ed8 !important; }
+    html.theme-light .text-rose-400 { color: #e11d48 !important; }
+    html.theme-light .text-rose-300 { color: #be123c !important; }
+    html.theme-light .bg-rose-950\/40 { background-color: #fff1f2 !important; }
+
+    /* Keep white text on solid saturated buttons/badges */
+    html.theme-light .bg-indigo-600,
+    html.theme-light .bg-blue-600,
+    html.theme-light .bg-emerald-600,
+    html.theme-light .bg-rose-600,
+    html.theme-light .bg-amber-700,
+    html.theme-light .hover\:bg-rose-600:hover,
+    html.theme-light button.hover\:bg-rose-600:hover {
+      background-color: #e11d48 !important;
+      border-color: #be123c !important;
+      color: #ffffff !important;
+    }
+    html.theme-light .bg-indigo-600,
+    html.theme-light .bg-blue-600,
+    html.theme-light .bg-emerald-600,
+    html.theme-light .bg-amber-700 {
+      color: #ffffff !important;
+    }
+    html.theme-light .bg-indigo-600 { background-color: #4f46e5 !important; border-color: #4338ca !important; }
+    html.theme-light .bg-blue-600 { background-color: #2563eb !important; border-color: #1d4ed8 !important; }
+    html.theme-light .bg-emerald-600 { background-color: #059669 !important; border-color: #047857 !important; }
+    html.theme-light .bg-rose-600 { background-color: #e11d48 !important; border-color: #be123c !important; }
+    html.theme-light .bg-amber-700 { background-color: #b45309 !important; border-color: #92400e !important; }
+
+    html.theme-light input,
+    html.theme-light select,
+    html.theme-light textarea {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light #lock-block-modal > div,
+    html.theme-light #recovery-modal > div,
+    html.theme-light #bey-confirm-modal > div {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+    }
+  </style>
 </head>
 <body class="overflow-x-hidden bg-slate-950 text-slate-100 min-h-screen">
   <!-- 同一IP重複ブロックモーダル -->
@@ -54,7 +218,10 @@
         </div>
         <h1 class="text-xl sm:text-2xl font-black mt-1">シュートパワー測定</h1>
       </div>
-      <div id="event-header-info" class="text-left sm:text-right text-xs text-slate-400"></div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="event-header-info" class="text-left sm:text-right text-xs text-slate-400"></div>
+        <button type="button" data-bey-theme-toggle onclick="window.toggleBeyTheme && window.toggleBeyTheme()" class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 shrink-0 transition" aria-label="背景色を切り替え" title="背景色を切り替え"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+      </div>
     </header>
 
     <div id="error-banner" class="hidden p-3 sm:p-4 rounded-xl bg-rose-950/80 border border-rose-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -64,7 +231,7 @@
 
     <div class="grid lg:grid-cols-12 gap-6">
       <section class="lg:col-span-7 bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-5 min-w-0">
-        <div id="ble-status-box" class="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2 transition">
+        <div id="ble-status-box" class="ble-state-idle p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2 transition">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="space-y-1 min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -259,27 +426,27 @@
       const disconnectBtn = document.getElementById('btn-ble-disconnect');
 
       if (state === 'connected') {
-        box.className = 'p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/70 flex flex-wrap items-center justify-between gap-3 transition';
+        box.className = 'ble-state-connected p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/70 flex flex-wrap items-center justify-between gap-3 transition';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
         statusEl.className = 'text-sm font-bold text-emerald-300';
         statusEl.textContent = detailMessage || `接続中: ${TARGET_BLE_DEVICE_NAME}`;
         connectBtn.textContent = '再接続 / 確認';
         disconnectBtn.classList.remove('hidden');
       } else if (state === 'connecting') {
-        box.className = 'p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/50 flex flex-wrap items-center justify-between gap-3 transition';
+        box.className = 'ble-state-connecting p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/50 flex flex-wrap items-center justify-between gap-3 transition';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-400 animate-ping shrink-0';
         statusEl.className = 'text-sm font-bold text-indigo-300';
         statusEl.textContent = detailMessage || `${TARGET_BLE_DEVICE_NAME} を検索・接続中...`;
         disconnectBtn.classList.add('hidden');
       } else if (state === 'error') {
-        box.className = 'p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/60 flex flex-wrap items-center justify-between gap-3 transition';
+        box.className = 'ble-state-error p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/60 flex flex-wrap items-center justify-between gap-3 transition';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0';
         statusEl.className = 'text-sm font-bold text-rose-300';
         statusEl.textContent = detailMessage || `${TARGET_BLE_DEVICE_NAME} 接続エラー`;
         connectBtn.textContent = `${TARGET_BLE_DEVICE_NAME} に接続`;
         disconnectBtn.classList.add('hidden');
       } else {
-        box.className = 'p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3 transition';
+        box.className = 'ble-state-idle p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3 transition';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
         statusEl.className = 'text-sm font-bold text-amber-300';
         statusEl.textContent = detailMessage || `未接続（ベイバトルパスのみ接続可）`;
@@ -392,7 +559,7 @@
 
       if (!isMeasuring || count >= 3) {
         badge.className = 'inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-slate-700/80 text-slate-300 border border-slate-600';
-        badge.textContent = 'シュート不可（結果反映待ち）';
+        badge.textContent = '測定開始待ち';
         return;
       }
 
@@ -1427,6 +1594,49 @@
         };
       });
       await loadState();
+    })();
+  </script>
+
+  <script id="bey-theme-script">
+    (function () {
+      const KEY = 'bey_theme_mode';
+      const SUN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+      const MOON_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+      function getMode() {
+        try {
+          return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark';
+        } catch (_) {
+          return 'dark';
+        }
+      }
+      function updateButtons(mode) {
+        const isLight = mode === 'light';
+        document.querySelectorAll('[data-bey-theme-toggle]').forEach((btn) => {
+          btn.innerHTML = isLight ? MOON_ICON : SUN_ICON;
+          btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+          btn.setAttribute('aria-label', isLight ? 'ダークモードに切り替え' : '白背景モードに切り替え');
+          btn.setAttribute('title', isLight ? 'ダークモードに切り替え' : '白背景モードに切り替え');
+        });
+      }
+      function applyMode(mode) {
+        const isLight = mode === 'light';
+        document.documentElement.classList.toggle('theme-light', isLight);
+        updateButtons(mode);
+      }
+      window.toggleBeyTheme = function () {
+        const next = getMode() === 'light' ? 'dark' : 'light';
+        try {
+          localStorage.setItem(KEY, next);
+        } catch (_) {}
+        applyMode(next);
+      };
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === KEY) applyMode(getMode());
+      });
+      document.addEventListener('DOMContentLoaded', () => {
+        updateButtons(getMode());
+      });
+      applyMode(getMode());
     })();
   </script>
 </body>
