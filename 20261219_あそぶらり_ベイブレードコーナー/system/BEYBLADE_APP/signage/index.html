@@ -42,10 +42,10 @@
       <div class="flex flex-wrap items-center gap-3 sm:gap-4 w-full sm:w-auto justify-between sm:justify-end">
         <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-sky-500/60 cursor-pointer select-none text-xs text-slate-200 transition">
           <input type="checkbox" id="chk-open-all-details" class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
-          <span class="font-bold">詳細内訳をすべて開く</span>
+          <span class="font-bold">同率順位をすべて開く</span>
         </label>
         <div class="text-left sm:text-right text-xs text-slate-400">
-          <div>更新モード: 記録変更検知リアルタイム反映</div>
+          <div>更新モード: リアルタイム反映</div>
           <div id="last-updated-label">最終更新: -</div>
         </div>
       </div>
@@ -55,7 +55,7 @@
       <div class="flex items-center justify-between h-5 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <span id="live-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
-          <span id="live-status-label" class="text-xs font-black text-slate-400 tracking-wider truncate">シュートパワーライブ（オフライン）</span>
+          <span id="live-status-label" class="text-xs font-black text-slate-400 tracking-wider truncate">シュートパワー測定待機中 😴</span>
         </div>
         <span id="live-updated-label" class="text-[11px] text-slate-400 font-mono truncate ml-2">現在測定中のライブ配信はありません</span>
       </div>
@@ -68,7 +68,7 @@
           <span id="signage-exact-prize-label" class="text-xs font-black text-amber-300 tracking-wider">🎯 ピッタリ賞</span>
           <div id="signage-exact-targets" class="flex flex-wrap gap-1.5"></div>
         </div>
-        <span class="text-[11px] text-amber-200/80">達成者テロップ</span>
+        <span class="text-[11px] text-amber-200/80">達成者を讃えよ！</span>
       </div>
       <div id="signage-exact-matches" class="relative w-full overflow-hidden rounded-xl bg-slate-950/80 border border-amber-400/30 py-2.5"></div>
     </section>
@@ -77,7 +77,7 @@
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-5 space-y-3 sm:space-y-4 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <h2 class="text-lg sm:text-xl font-black text-sky-400">シュートパワー ランキング TOP3</h2>
-          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／右上設定で詳細一括開閉可</span>
+          <span class="text-xs text-slate-400">同点は最新 1名表示</span>
         </div>
         <div id="signage-sp-ranking" class="space-y-3"></div>
       </section>
@@ -85,7 +85,7 @@
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-5 space-y-3 sm:space-y-4 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <h2 class="text-lg sm:text-xl font-black text-rose-400">連勝バトル ランキング TOP3</h2>
-          <span class="text-xs text-slate-400">TOP3・同点は最新1名表示／右上設定で詳細一括開閉可</span>
+          <span class="text-xs text-slate-400">同点は最新 1名表示</span>
         </div>
         <div id="signage-ws-ranking" class="space-y-3"></div>
       </section>
@@ -154,17 +154,17 @@
         box.className = 'live-box-fixed flex flex-col justify-between p-3 sm:p-4 rounded-2xl bg-slate-900/80 border border-slate-800 min-w-0';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0';
         statusLabel.className = 'text-xs font-black text-slate-400 tracking-wider truncate';
-        statusLabel.textContent = 'シュートパワーライブ（オフライン）';
+        statusLabel.textContent = 'シュートパワー測定待機中 😴';
         updatedLabel.className = 'text-[11px] text-slate-400 font-mono truncate ml-2';
-        updatedLabel.textContent = '現在測定中のライブ配信はありません';
+        updatedLabel.textContent = '現在測定中のシュートはありません';
         list.innerHTML = `
           <div class="live-card-fixed p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-3 text-slate-400">
             <div class="min-w-0">
-              <div class="text-sm font-bold leading-5 truncate">OFFLINE — 測定待機中</div>
-              <div class="text-xs text-slate-500 leading-4 mt-0.5 truncate">1投目: - / 2投目: - / 3投目: -</div>
+              <div class="text-sm font-bold leading-5 truncate">ベイバトルパスを接続 or マニュアルで入力開始してください</div>
+              <div class="text-xs text-slate-500 leading-4 mt-0.5 truncate">1回目: - / 2回目: - / 3回目: -</div>
             </div>
             <div class="text-right shrink-0">
-              <div class="text-[11px] leading-4 text-slate-500">LIVE STAND-BY</div>
+              <div class="text-[11px] leading-4 text-slate-500">Standing by…</div>
               <div class="text-xl sm:text-2xl leading-7 sm:leading-8 font-black font-mono text-slate-600">-</div>
             </div>
           </div>
@@ -175,9 +175,9 @@
       box.className = 'live-box-fixed flex flex-col justify-between p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 to-slate-900 border border-emerald-500/60 min-w-0';
       dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0';
       statusLabel.className = 'text-xs font-black text-emerald-300 tracking-wider truncate';
-      statusLabel.textContent = 'シュートパワー測定中（ライブ速報・最新1件）';
+      statusLabel.textContent = 'シュートパワー測定中 🤩';
       updatedLabel.className = 'text-[11px] text-emerald-400/80 font-mono truncate ml-2';
-      updatedLabel.textContent = `ライブ取得: ${fetchedAt || ''}`;
+      updatedLabel.textContent = `測定開始日時: ${fetchedAt || ''}`;
 
       list.innerHTML = singleList.map(rec => `
         <div class="live-card-fixed p-3 rounded-xl bg-slate-950/70 border border-emerald-500/30 flex items-center justify-between gap-3">
@@ -187,9 +187,9 @@
               ${BeyApp.escapeHtml(rec.participant_name)}
             </div>
             <div class="text-xs text-slate-400 leading-4 mt-0.5 truncate">
-              1投目: <strong class="text-white">${rec.shot1_value || '-'}</strong> /
-              2投目: <strong class="text-white">${rec.shot2_value || '-'}</strong> /
-              3投目: <strong class="text-white">${rec.shot3_value || '-'}</strong>
+              1回目: <strong class="text-white">${rec.shot1_value || '-'}</strong> /
+              2回目: <strong class="text-white">${rec.shot2_value || '-'}</strong> /
+              3回目: <strong class="text-white">${rec.shot3_value || '-'}</strong>
             </div>
           </div>
           <div class="text-right shrink-0">
@@ -279,13 +279,13 @@
           const em = getSignagePrizeEmoji(only.prize_name, only._customSlot);
           labelEl.textContent = `${em} ${only.prize_name}賞`;
         } else {
-          labelEl.textContent = '🏆 特別賞・ピッタリ賞';
+          labelEl.textContent = '🎯 ピッタリ賞';
         }
       }
 
       if (activePrizesWithSlot.length === 0) {
         targetsEl.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-bold text-xs">賞の目標数値は設定されていません</span>`;
-        matchesEl.innerHTML = `<div class="px-4 text-xs text-slate-400">現在賞の対象数値が設定されていないため、達成者テロップは表示されません。</div>`;
+        matchesEl.innerHTML = `<div class="px-4 text-xs text-slate-400">現在賞の対象数値が設定されていないため、達成者は表示されません。</div>`;
         return;
       }
 

@@ -43,7 +43,7 @@
         <form id="form-create-event" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">イベント名 *</label>
-            <input type="text" name="event_name" required placeholder="例：＠下北沢「あそぶらり」大会" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+            <input type="text" name="event_name" required placeholder="例：下北沢「あそぶらり」" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">開催日 *</label>
@@ -51,7 +51,7 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">開催場所</label>
-            <input type="text" name="venue" placeholder="例：ミカン下北 POPUPスペース" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+            <input type="text" name="venue" placeholder="例：ミカン下北 A街区 1階" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">説明・備考</label>
@@ -92,7 +92,7 @@
                 </div>
                 <div>
                   <label class="block text-[11px] text-slate-400 mb-1">開催場所</label>
-                  <input id="input-edit-event-venue" type="text" class="w-full min-w-0 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" placeholder="例：ミカン下北 POPUPスペース">
+                  <input id="input-edit-event-venue" type="text" class="w-full min-w-0 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" placeholder="例：ミカン下北 A街区 1階">
                 </div>
               </div>
               <div>
@@ -125,7 +125,7 @@
           <h3 class="font-bold text-sm text-slate-300">参加者一覧</h3>
           <label class="flex items-center gap-1.5 text-xs text-slate-400">
             <input type="checkbox" id="chk-show-deleted">
-            削除済み（論理削除）も表示
+            削除済みも表示
           </label>
         </div>
 
@@ -379,7 +379,7 @@
                <button type="button" onclick="startEditParticipant('${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs whitespace-nowrap">名前変更</button>
                ${deleted
                  ? `<button type="button" onclick="toggleParticipant('restore', '${safePid}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs whitespace-nowrap">復元</button>`
-                 : `<button type="button" onclick="toggleParticipant('delete', '${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs whitespace-nowrap">論理削除</button>`
+                 : `<button type="button" onclick="toggleParticipant('delete', '${safePid}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs whitespace-nowrap">削除</button>`
                }
              </div>`;
 
@@ -464,9 +464,9 @@
 
       if (action === 'delete') {
         const ok = await BeyApp.confirmAction({
-          title: '参加者の論理削除確認',
-          message: `[No.${entryNo}] ${name} さんを論理削除しますか？\n（後から一覧から復元できます）`,
-          okText: '論理削除する',
+          title: '参加者の削除確認',
+          message: `[No.${entryNo}] ${name} さんを削除しますか？\n（後から一覧から復元できます）`,
+          okText: '削除する',
           badgeText: '参加者削除確認'
         });
         if (!ok) return;
@@ -477,7 +477,7 @@
           method: 'POST',
           body: JSON.stringify({ action, event_id: selectedEventId, participant_id: pid })
         }, { busyMessage: '参加者情報を更新中...' });
-        showToast(action === 'delete' ? '論理削除しました' : '復元しました');
+        showToast(action === 'delete' ? '削除しました' : '復元しました');
         await loadParticipants();
       } catch (err) {
         showError(err, () => toggleParticipant(action, pid));

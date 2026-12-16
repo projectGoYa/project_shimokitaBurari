@@ -25,7 +25,7 @@
   <div id="recovery-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 p-4">
     <div class="bg-slate-900 border-2 border-amber-500 rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl">
       <div class="inline-block px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">
-        未確定の測定データ検出（自動再開なし）
+        未確定の測定データ検出
       </div>
       <h2 class="text-xl font-black">前回の測定セッションが残っています</h2>
       <div id="recovery-info" class="p-3.5 rounded-xl bg-slate-800 text-sm space-y-1"></div>
@@ -49,7 +49,7 @@
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
-          <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">別IP複数端末同時利用対応</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">複数端末同時利用対応</span>
           <span id="client-ip-badge" class="text-xs font-mono text-slate-400"></span>
         </div>
         <h1 class="text-xl sm:text-2xl font-black mt-1">シュートパワー測定</h1>
@@ -75,7 +75,7 @@
                   受信ログ↗
                 </a>
               </div>
-              <div id="ble-status-text" class="text-sm font-bold text-amber-300">未接続（手入力モード待機 / BEYBLADE_TOOL01 接続前）</div>
+              <div id="ble-status-text" class="text-sm font-bold text-amber-300">未接続（手入力モード待機 / ベイバトルパス接続前）</div>
               <p class="text-[11px] text-slate-400 leading-snug pt-0.5">
                 ※ ベイバトルパスとのBluetooth接続機能はまだ動作が不安定な場合があります。接続が切れる・読み取れない際は手動入力をご利用くださいますようご了承願います。
               </p>
@@ -103,8 +103,8 @@
 
         <div id="exact-prize-settings-box" class="p-4 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1">
-            <h2 class="font-bold text-sm text-amber-300">賞・目標値 設定（最大5個・サイネージ連動）</h2>
-            <span class="text-[11px] text-slate-400">賞名空欄時は「ピッタリ」／数値はカンマ・スペース区切りで複数可</span>
+            <h2 class="font-bold text-sm text-amber-300">🎯ピッタリ賞・目標値 設定（最大5個・サイネージ連動）</h2>
+            <span class="text-[11px] text-slate-400">賞名空欄時は「ピッタリ」がデフォで入ります／数値はカンマ・スペース区切りで複数設定可能</span>
           </div>
           <form id="form-exact-targets" class="space-y-2.5">
             <div id="exact-prize-rows" class="space-y-2"></div>
@@ -124,7 +124,7 @@
         <div id="active-panel" class="hidden space-y-4 border-t border-slate-800 pt-4">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
-              <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">測定進行中</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">測定中</span>
               <h3 id="active-player-label" class="text-lg font-black mt-1"></h3>
             </div>
             <div class="text-right">
@@ -282,8 +282,8 @@
         box.className = 'p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 flex flex-wrap items-center justify-between gap-3 transition';
         dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
         statusEl.className = 'text-sm font-bold text-amber-300';
-        statusEl.textContent = detailMessage || `未接続（${TARGET_BLE_DEVICE_NAME} のみ接続可・手入力も併用可）`;
-        connectBtn.textContent = `${TARGET_BLE_DEVICE_NAME} に接続`;
+        statusEl.textContent = detailMessage || `未接続（ベイバトルパスのみ接続可）`;
+        connectBtn.textContent = `${TARGET_BLE_DEVICE_NAME} を接続`;
         disconnectBtn.classList.add('hidden');
       }
       syncBleConnectButtonLock();
@@ -392,7 +392,7 @@
 
       if (!isMeasuring || count >= 3) {
         badge.className = 'inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-slate-700/80 text-slate-300 border border-slate-600';
-        badge.textContent = 'シュート不可';
+        badge.textContent = 'シュート不可（結果反映待ち）';
         return;
       }
 
@@ -687,7 +687,7 @@
                     const isThreeShotsUnconfirmed = Boolean(hasActiveSession && attemptCount >= 3);
                     let debugParsedVal = null;
                     let isDryFireEvent = false;
-                    let statusNote = isMeasuring ? '' : (isThreeShotsUnconfirmed ? '3回完了・未確定（待機中）' : '待機中（未測定受信）');
+                    let statusNote = isMeasuring ? '' : (isThreeShotsUnconfirmed ? '3回完了・未確定（待dqd機中）' : '待機中（未測定受信）');
 
                     const dv = event.target.value;
                     const bytesArr = dv ? Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)) : [];
@@ -755,7 +755,7 @@
       scheduleShootReadyRefresh();
 
       if (notifyCount > 0) {
-        setBleDebugLog(`通知購読中 (${notifyCount}/${totalChars} char) — 接続直後の履歴データ吸収中...`);
+        setBleDebugLog(`通知確認中 (${notifyCount}/${totalChars} char) — 接続直後の履歴データ確認中...`);
       } else {
         setBleDebugLog(`通知(notify/indicate)対象が見つかりません (char=${totalChars}) ${errors.length ? '/ ' + errors.join(' | ') : ''}`);
       }
@@ -799,7 +799,7 @@
       bleRxStreamBuffer = [];
       lastObservedTotalLaunches = null;
       lastObservedBulkySignature = '';
-      setBleUiState('disconnected', `未接続（${TARGET_BLE_DEVICE_NAME} が切断されました）`);
+      setBleUiState('disconnected', `未接続（ベイバトルパスが切断されました）`);
       updateShootReadyIndicator();
     }
 
@@ -861,13 +861,13 @@
         await subscribeBleNotifications(bleServer);
         resetBleTransientStateForNewSessionOrConnect();
 
-        setBleUiState('connected', `接続中: ${bleDevice.name}（データ受信待機中）`);
+        setBleUiState('connected', `接続中: データ受信待機中`);
       } catch (e) {
         cleanupBleListenersAndTimers();
         bleServer = null;
         bleConnectedAt = 0;
         if (e && e.name === 'NotFoundError') {
-          setBleUiState('disconnected', `未接続（${TARGET_BLE_DEVICE_NAME} が選択されないか見つかりませんでした）`);
+          setBleUiState('disconnected', `未接続（ベイバトルパスが選択されなかったか、見つかりませんでした）`);
         } else {
           setBleUiState('error', `BLE接続未完了: ${e.message || e}`);
         }
@@ -942,7 +942,7 @@
         return `
           <div data-prize-row="${idx}" class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 grid sm:grid-cols-12 gap-2 items-end">
             <div class="sm:col-span-4">
-              <label class="block text-[11px] text-slate-400 mb-1">賞 ${idx + 1} の名前（空欄→ピッタリ）</label>
+              <label class="block text-[11px] text-slate-400 mb-1">賞 ${idx + 1} の名前</label>
               <input type="text" data-prize-name value="${BeyApp.escapeHtml(inputVal)}" placeholder="ピッタリ" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold placeholder:text-slate-600">
             </div>
             <div class="sm:col-span-6">
@@ -1108,7 +1108,7 @@
                   <span class="ml-2 text-amber-300 font-mono">MAX: ${BeyApp.escapeHtml(r.max_value || '-')}</span>
                   <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">${BeyApp.escapeHtml(r.status)}</span>
                 </div>
-                <div class="text-[11px] text-slate-400 truncate">${r.entry_id} ｜ 投球: ${BeyApp.escapeHtml(shotsSummary)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${r.entry_id} ｜ 計測結果: ${BeyApp.escapeHtml(shotsSummary)}</div>
               </div>
               <div class="flex flex-wrap gap-1.5 sm:shrink-0">
                 ${isDel
@@ -1270,7 +1270,7 @@
       if (!isBleDeviceConnected()) {
         const ok = await BeyApp.confirmAction({
           title: '未接続のまま測定開始',
-          message: `${TARGET_BLE_DEVICE_NAME} が未接続です。マニュアル（手入力）での入力となりますが問題ないですか？`,
+          message: `ベイバトルパスが未接続です。マニュアル（手入力）での入力となりますが問題ないですか？`,
           okText: 'マニュアル入力で開始',
           badgeText: 'BLE未接続確認'
         });

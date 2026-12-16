@@ -25,7 +25,7 @@
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="../index.html" class="text-xs text-slate-400 hover:text-white">← トップ</a>
-          <span class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">別IP複数端末同時利用対応</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">複数端末同時利用対応</span>
           <span id="client-ip-badge" class="text-xs font-mono text-slate-400"></span>
         </div>
         <h1 class="text-xl sm:text-2xl font-black mt-1">連勝バトル記録</h1>
@@ -53,16 +53,16 @@
             </div>
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 font-bold text-sm">
-            連勝記録をCSVに保存
+            連勝記録を保存
           </button>
         </form>
 
         <div class="border-t border-slate-800 pt-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-slate-300">記録一覧（修正・論理削除・復元）</h3>
+            <h3 class="font-bold text-sm text-slate-300">記録一覧（修正・削除・復元が可能です）</h3>
             <label class="flex items-center gap-1.5 text-xs text-slate-400">
               <input type="checkbox" id="chk-show-deleted">
-              取消済も表示
+              削除済も表示
             </label>
           </div>
           <div id="records-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
@@ -148,7 +148,7 @@
                 ${!del ? `<button type="button" onclick="editStreak('${r.record_id}', ${r.win_count})" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-blue-600 text-xs">修正</button>` : ''}
                 ${del
                   ? `<button type="button" onclick="toggleStreak('restore', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-xs">復元</button>`
-                  : `<button type="button" onclick="toggleStreak('delete', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">取消</button>`
+                  : `<button type="button" onclick="toggleStreak('delete', '${r.record_id}', '${safeNo}', '${safeName}', '${safeWins}')" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-xs">削除</button>`
                 }
               </div>
             </div>
@@ -184,7 +184,7 @@
       if (action === 'delete') {
         const ok = await BeyApp.confirmAction({
           title: '連勝記録の削除確認',
-          message: `[No.${entryNo}] ${name} さんの記録（${wins}連勝）を削除（取消）しますか？`,
+          message: `[No.${entryNo}] ${name} さんの記録（${wins}連勝）を削除しますか？`,
           okText: '削除する',
           badgeText: '連勝記録削除確認'
         });
@@ -217,7 +217,7 @@
             participant_id: pid,
             win_count: winCount
           })
-        }, { busyMessage: '連勝記録をCSVへ保存中...' });
+        }, { busyMessage: '連勝記録を保存中...' });
         document.getElementById('input-win-count').value = '';
         await loadState();
       } catch (err) {

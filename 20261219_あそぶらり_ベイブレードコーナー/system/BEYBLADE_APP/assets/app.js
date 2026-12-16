@@ -352,10 +352,6 @@ const BeyApp = (() => {
         `
         : '';
 
-      const tiedBadge = g.is_tied
-        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">同率${g.rank}位（${itemCount}名・最新1名表示）</span>`
-        : '';
-
       const detailRows = sortedItems.map(it => {
         const subInfo = type === 'shoot_power'
           ? `1回目: ${it.shot1_value || '-'} / 2回目: ${it.shot2_value || '-'} / 3回目: ${it.shot3_value || '-'} (${escapeHtml(it.completed_at || it.updated_at || '')})`
@@ -384,7 +380,7 @@ const BeyApp = (() => {
       const detailsHtml = shouldShowDetails ? `
           <details class="mt-2.5 group" data-detail-key="${escapeHtml(detailKey)}"${openAttr}>
             <summary class="cursor-pointer text-xs text-sky-300 hover:text-sky-200 select-none flex items-center gap-1">
-              <span>詳細内訳（${itemCount}名）</span>
+              <span>同率 ${g.rank}位（${itemCount}名) ▼</span>
             </summary>
             <div class="mt-2 space-y-1.5">
               ${detailRows}
@@ -402,7 +398,6 @@ const BeyApp = (() => {
               <div class="ml-2.5 sm:ml-3 min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                   <div class="break-words text-sm sm:text-base leading-snug">${primaryNames}</div>
-                  ${tiedBadge}
                 </div>
               </div>
             </div>
