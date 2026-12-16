@@ -362,10 +362,15 @@
       }).join(' ');
     }
 
-    function renderLogs() {
+    function scrollToBottomIfNeeded(shouldScroll) {
+      if (!shouldScroll) return;
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    function renderLogs(options = {}) {
+      const shouldAutoScroll = Boolean(options && options.autoScroll && document.getElementById('chk-autoscroll').checked);
       const recordedOnly = document.getElementById('chk-recorded-only').checked;
       const dryfireOnly = document.getElementById('chk-dryfire-only').checked;
-      const autoScroll = document.getElementById('chk-autoscroll').checked;
       const listEl = document.getElementById('log-list');
 
       const totalCount = logs.length;
@@ -437,9 +442,7 @@
         `;
       }).join('');
 
-      if (autoScroll) {
-        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-      }
+      scrollToBottomIfNeeded(shouldAutoScroll);
     }
 
     function saveLogsToStorage() {
@@ -473,7 +476,7 @@
         }
       }
       saveLogsToStorage();
-      renderLogs();
+      renderLogs({ autoScroll: true });
     }
 
     function markLogRecorded(packetId, recordedValue, recordedShotNumber = null) {
@@ -493,7 +496,7 @@
       });
       if (changed) {
         saveLogsToStorage();
-        renderLogs();
+        renderLogs({ autoScroll: true });
       }
     }
 
@@ -518,9 +521,19 @@
       renderLogs();
     });
 
-    document.getElementById('chk-autoscroll').addEventListener('change', renderLogs);
-    document.getElementById('chk-recorded-only').addEventListener('change', renderLogs);
-    document.getElementById('chk-dryfire-only').addEventListener('change', renderLogs);
+    document.getElementById('chk-autoscroll').addEventListener('change', (ev) => {
+      if (ev.target.checked) {
+        renderLogs({ autoScroll: true });
+      } else {
+        renderLogs({ autoScroll: false });
+      }
+    });
+    document.getElementById('chk-recorded-only').addEventListener('change', () => {
+      renderLogs({ autoScroll: false });
+    });
+    document.getElementById('chk-dryfire-only').addEventListener('change', () => {
+      renderLogs({ autoScroll: false });
+    });
 
     if ('BroadcastChannel' in window) {
       bc = new BroadcastChannel(CHANNEL_NAME);
@@ -543,7 +556,22 @@
 
     window.addEventListener('storage', (ev) => {
       if (ev.key === STORAGE_KEY) {
-        loadInitialLogs();
+        const prevLen = logs.length;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const hasNewData = parsed.length > prevLen || (
+                parsed.length > 0 && prevLen > 0 && parsed[parsed.length - 1]?.id !== logs[prevLen - 1]?.id
+              );
+              logs = parsed;
+              renderLogs({ autoScroll: hasNewData });
+              return;
+            }
+          }
+        } catch (_) {}
+        renderLogs({ autoScroll: false });
       }
     });
 
