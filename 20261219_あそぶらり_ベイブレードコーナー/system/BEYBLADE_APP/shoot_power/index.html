@@ -371,6 +371,8 @@
     let lastRetryFn = null;
     let measurementStartedAt = 0;
     let manualInputMode = false;
+    let sessionInputMode = null; // 'ble' | 'manual'
+    let sessionBleDisconnected = false; // BLEで開始したセッション中に切断されたか
 
     function showError(err, retryFn = null) {
       lastRetryFn = retryFn;
@@ -401,7 +403,9 @@
     }
 
     function isManualInputLocked() {
-      return Boolean(activeRecord && activeRecord.status === 'in_progress' && manualInputMode && !isBleDeviceConnected());
+      if (!activeRecord || activeRecord.status !== 'in_progress') return false;
+      if (isBleDeviceConnected()) return false;
+      return sessionInputMode === 'manual' || (sessionInputMode === 'ble' && sessionBleDisconnected);
     }
 
     function syncBleConnectButtonLock() {
@@ -411,7 +415,9 @@
       connectBtn.disabled = locked;
       if (locked) {
         connectBtn.classList.add('opacity-40', 'cursor-not-allowed');
-        connectBtn.title = 'マニュアル入力中は接続できません（記録確定または取消後に接続可能）';
+        connectBtn.title = sessionInputMode === 'ble' && sessionBleDisconnected
+          ? 'この測定中にBLEが切断されたため、今回は手入力で完了してください（次の参加者から接続可能）'
+          : 'マニュアル開始の測定中は接続できません（記録確定または取消後に接続可能）';
       } else {
         connectBtn.classList.remove('opacity-40', 'cursor-not-allowed');
         connectBtn.title = '';
@@ -729,7 +735,7 @@
       if (
         lastObservedTotalLaunches !== null &&
         decoded.totalLaunches > 0 &&
-        decoded.totalLaunches <= lastObservedTotalLaunches
+        decoded.totalLaunches < lastObservedTotalLaunches
       ) {
         return null;
       }
@@ -943,16 +949,18 @@
       }
     }
 
-    function resetBleTransientStateForNewSessionOrConnect() {
+    function resetBleTransientStateForNewSessionOrConnect(options = {}) {
+      const keepSessionStart = Boolean(options && options.keepSessionStart);
       lastBleAppliedAt = 0;
       lastBleShotSavedAt = 0;
       lastBleSavedRpm = 0;
       lastDryFireDetectedAt = 0;
       bleRxStreamBuffer = [];
+      lastObservedTotalLaunches = null;
       lastObservedBulkySignature = '';
       bleShotSaving = false;
       bleConnectedAt = Date.now();
-      if (activeRecord && activeRecord.status === 'in_progress') {
+      if (activeRecord && activeRecord.status === 'in_progress' && !keepSessionStart) {
         measurementStartedAt = Date.now();
       }
       scheduleShootReadyRefresh();
@@ -966,8 +974,17 @@
       bleRxStreamBuffer = [];
       lastObservedTotalLaunches = null;
       lastObservedBulkySignature = '';
-      setBleUiState('disconnected', `未接続（ベイバトルパスが切断されました）`);
-      updateShootReadyIndicator();
+      if (activeRecord && activeRecord.status === 'in_progress') {
+        manualInputMode = true;
+        if (sessionInputMode === 'ble') {
+          sessionBleDisconnected = true;
+        }
+        setBleUiState('disconnected', `未接続（この測定は手入力で完了してください。次の参加者から再接続できます）`);
+        renderActivePanel();
+      } else {
+        setBleUiState('disconnected', `未接続（ベイバトルパスが切断されました）`);
+        updateShootReadyIndicator();
+      }
     }
 
     document.getElementById('btn-ble-disconnect').addEventListener('click', () => {
@@ -987,7 +1004,10 @@
 
     document.getElementById('btn-ble-connect').addEventListener('click', async () => {
       if (isManualInputLocked()) {
-        setBleUiState('disconnected', 'マニュアル入力中は接続できません（記録の確定または取消後に接続してください）');
+        const msg = (sessionInputMode === 'ble' && sessionBleDisconnected)
+          ? 'この測定中にバトルパスが切断されたため、今回の測定は手入力で完了してください（次の参加者から接続できます）'
+          : 'マニュアル開始の測定中は接続できません（記録の確定または取消後に接続してください）';
+        setBleUiState('disconnected', msg);
         return;
       }
       if (!navigator.bluetooth) {
@@ -1026,9 +1046,17 @@
         setBleUiState('connecting', `${TARGET_BLE_DEVICE_NAME} にGATT接続中...`);
         bleServer = await bleDevice.gatt.connect();
         await subscribeBleNotifications(bleServer);
-        resetBleTransientStateForNewSessionOrConnect();
+        resetBleTransientStateForNewSessionOrConnect({
+          keepSessionStart: Boolean(activeRecord && activeRecord.status === 'in_progress' && measurementStartedAt)
+        });
 
+        if (activeRecord && activeRecord.status === 'in_progress') {
+          manualInputMode = false;
+        }
         setBleUiState('connected', `接続中: データ受信待機中`);
+        if (activeRecord && activeRecord.status === 'in_progress') {
+          renderActivePanel();
+        }
       } catch (e) {
         cleanupBleListenersAndTimers();
         bleServer = null;
@@ -1292,12 +1320,22 @@
           if (!measurementStartedAt) {
             measurementStartedAt = Date.now();
           }
+          if (!sessionInputMode) {
+            sessionInputMode = isBleDeviceConnected() ? 'ble' : 'manual';
+          }
           if (!isBleDeviceConnected()) {
             manualInputMode = true;
+            if (sessionInputMode === 'ble') {
+              sessionBleDisconnected = true;
+            }
+          } else if (sessionInputMode === 'ble' && !sessionBleDisconnected) {
+            manualInputMode = false;
           }
         } else if (!activeRecord) {
           measurementStartedAt = 0;
           manualInputMode = false;
+          sessionInputMode = null;
+          sessionBleDisconnected = false;
         }
 
         // 初回ロード時に未確定 in_progress があれば3択復旧モーダルを表示
@@ -1372,10 +1410,21 @@
         lastBleShotSavedAt = 0;
         lastBleSavedRpm = 0;
         bleRxStreamBuffer = [];
+        lastObservedTotalLaunches = null;
         lastObservedBulkySignature = '';
         bleShotSaving = false;
         scheduleShootReadyRefresh();
-        manualInputMode = !isBleDeviceConnected();
+        if (!sessionInputMode) {
+          sessionInputMode = isBleDeviceConnected() ? 'ble' : 'manual';
+        }
+        if (!isBleDeviceConnected()) {
+          manualInputMode = true;
+          if (sessionInputMode === 'ble') {
+            sessionBleDisconnected = true;
+          }
+        } else {
+          manualInputMode = sessionInputMode !== 'ble';
+        }
         renderActivePanel();
       };
       document.getElementById('btn-rec-complete').onclick = async () => {
@@ -1399,6 +1448,8 @@
       }
       if (!activeRecord) {
         manualInputMode = false;
+        sessionInputMode = null;
+        sessionBleDisconnected = false;
         startPanel.classList.remove('hidden');
         activePanel.classList.add('hidden');
         syncBleConnectButtonLock();
@@ -1417,11 +1468,26 @@
       document.getElementById('shot-val-3').textContent = activeRecord.shot3_value || '-';
 
       const count = parseInt(activeRecord.attempt_count || '0', 10);
+      const bleConnected = isBleDeviceConnected();
+      const manualDisabled = count >= 3 || bleConnected;
       const shotInput = document.getElementById('input-shot-val');
       const saveBtn = document.getElementById('btn-save-shot');
-      shotInput.disabled = count >= 3;
-      saveBtn.disabled = count >= 3;
-      shotInput.placeholder = count >= 3 ? '3回測定完了（確定を押してください）' : `${count + 1}回目の測定値（整数）`;
+      shotInput.disabled = manualDisabled;
+      saveBtn.disabled = manualDisabled;
+      if (manualDisabled) {
+        shotInput.classList.add('opacity-50', 'cursor-not-allowed');
+        saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        shotInput.classList.remove('opacity-50', 'cursor-not-allowed');
+        saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+      if (count >= 3) {
+        shotInput.placeholder = '3回測定完了（確定を押してください）';
+      } else if (bleConnected) {
+        shotInput.placeholder = 'バトルパス接続中は手動入力できません';
+      } else {
+        shotInput.placeholder = `${count + 1}回目の測定値（整数）`;
+      }
       updateShootReadyIndicator();
     }
 
@@ -1457,13 +1523,16 @@
         lastBleShotSavedAt = 0;
         lastBleSavedRpm = 0;
         bleRxStreamBuffer = [];
+        lastObservedTotalLaunches = null;
         lastObservedBulkySignature = '';
         bleShotSaving = false;
         scheduleShootReadyRefresh();
         manualInputMode = startedAsManual;
+        sessionInputMode = startedAsManual ? 'manual' : 'ble';
+        sessionBleDisconnected = false;
         renderActivePanel();
         if (manualInputMode) {
-          setBleUiState('disconnected', `マニュアル入力中（記録確定または取消まで ${TARGET_BLE_DEVICE_NAME} 接続不可）`);
+          setBleUiState('disconnected', `マニュアル開始中（この測定は手入力で完了・次の参加者から ${TARGET_BLE_DEVICE_NAME} 接続可）`);
         }
       } catch (err) {
         showError(err);
@@ -1473,6 +1542,7 @@
     document.getElementById('form-shot').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!activeRecord || !currentEvent) return;
+      if (isBleDeviceConnected()) return;
       const val = document.getElementById('input-shot-val').value;
       const sendShot = async () => {
         clearError();
@@ -1505,6 +1575,8 @@
         }, { busyMessage: '記録を確定・ランキング更新中...' });
         activeRecord = null;
         manualInputMode = false;
+        sessionInputMode = null;
+        sessionBleDisconnected = false;
         await loadState();
         if (!isBleDeviceConnected()) {
           setBleUiState('disconnected');
@@ -1523,6 +1595,8 @@
         }, { busyMessage: '測定を取消処理中...' });
         activeRecord = null;
         manualInputMode = false;
+        sessionInputMode = null;
+        sessionBleDisconnected = false;
         await loadState();
         if (!isBleDeviceConnected()) {
           setBleUiState('disconnected');
@@ -1551,6 +1625,8 @@
         if (activeRecord && activeRecord.entry_id === entryId && action === 'delete') {
           activeRecord = null;
           manualInputMode = false;
+          sessionInputMode = null;
+          sessionBleDisconnected = false;
         }
         await loadState();
       } catch (err) {
