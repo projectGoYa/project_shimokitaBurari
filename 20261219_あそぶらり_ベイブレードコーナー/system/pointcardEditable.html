@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下北沢「あそぶらり」ポイントカード</title>
+<style>
+  :root {
+    --ink: #111;
+    --paper: #fff;
+    --outer-margin: 3mm;
+    --inner-margin: 5mm;
+    --body-size: 8pt;
+    --heading-size: 9pt;
+    --section-gap: 7mm; /* 01・02・03の間隔 */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 18px;
+    color: var(--ink);
+    background: #e9e9e9;
+    font-family: "Noto Sans JP", "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+  }
+  .help {
+    max-width: 900px; margin: 0 auto 16px; padding: 12px 16px;
+    background: white; border: 1px solid #bbb; font-size: 14px; line-height: 1.6;
+  }
+  .sheet {
+    width: 210mm; height: 297mm; margin: 0 auto;
+    display: grid; grid-template-columns: 105mm 105mm;
+    grid-template-rows: 148.5mm 148.5mm;
+    background: white; box-shadow: 0 2px 14px #0002;
+    page-break-after: always;
+  }
+  .card {
+    position: relative; width: 105mm; height: 148.5mm;
+    padding: var(--outer-margin);
+    background: var(--paper); overflow: hidden;
+  }
+  .frame {
+    height: 100%; border: 1.2pt solid var(--ink);
+    outline: .45pt solid var(--ink); outline-offset: -2mm;
+    padding: 5mm 5.5mm 4mm;
+    display: flex; flex-direction: column;
+  }
+  .titlebar {
+    background: var(--ink); color: white; padding: 3mm 3mm 2.2mm;
+    text-align: center; margin-bottom: 3mm;
+  }
+  .event-title { font-size: 13pt; font-weight: 900; letter-spacing: .02em; line-height: 1.25; transform: translateY(2mm);}
+  .date { font: 700 8pt Arial, sans-serif; text-align: right; margin-top: 1.5mm; }
+  .identity {
+    display: grid;
+    grid-template-columns: auto 1fr 5mm auto 19mm;
+    gap: 0;
+    align-items: end;
+    font-size: 8pt;
+    margin: 0 0 7mm;
+  }
+  .write-line { height: 5mm; border-bottom: .8pt solid var(--ink); }
+  .sections { display: flex; flex-direction: column; gap: var(--section-gap); }
+  .section { break-inside: avoid; }
+  .section-head {
+    display: flex; align-items: center; gap: 2.5mm;
+    border-bottom: .8pt solid var(--ink); padding-bottom: 1.5mm; margin-bottom: 2.8mm;
+  }
+  .num {
+    background: var(--ink); color: white; font: 800 8pt Arial, sans-serif;
+    width: 8mm; height: 6mm; display: grid; place-items: center; flex: 0 0 auto;
+  }
+  .section-title { font-size: var(--heading-size); font-weight: 900; }
+  .items { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4mm; row-gap: 3mm; padding: 0 1mm; }
+  .item { display: flex; align-items: center; gap: 2mm; min-height: 6mm; font-size: var(--body-size); }
+  .check {
+    display: inline-block; width: 4.5mm; height: 4.5mm;
+    border: .9pt solid var(--ink); flex: 0 0 auto;
+  }
+  .footer {
+    margin-top: auto; padding-top: 3mm; text-align: right;
+    font: 700 5.5pt Arial, sans-serif; letter-spacing: .08em;
+  }
+  .cut-v, .cut-h { position: absolute; pointer-events: none; border-color: #777; }
+  .cut-v { left: 50%; top: 0; height: 100%; border-left: .3pt dashed #888; }
+  .cut-h { top: 50%; left: 0; width: 100%; border-top: .3pt dashed #888; }
+  [contenteditable="true"] { outline: none; }
+  [contenteditable="true"]:focus { outline: 1px dashed #777; outline-offset: 2px; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { padding: 0; background: white; }
+    .help { display: none; }
+    .sheet { margin: 0; box-shadow: none; }
+    [contenteditable="true"]:focus { outline: none; }
+  }
+</style>
+</head>
+<body>
+<div class="help">
+  <strong>編集方法：</strong>文字をクリックして直接編集できます。項目の間隔や文字サイズは、HTML内の <code>:root</code> にある
+  <code>--section-gap</code>、<code>--body-size</code>、<code>--heading-size</code> を変更してください。<br>
+  <strong>印刷：</strong>A4・縦・倍率100%・余白なし（または最小）・背景グラフィックON。印刷プレビューで4面付けを確認してください。
+</div>
+<div class="sheet">
+  <div class="cut-v"></div><div class="cut-h"></div>
+  <template id="card-template">
+    <article class="card">
+      <div class="frame">
+        <header class="titlebar">
+          <div class="event-title" contenteditable="true">下北沢「あそぶらり」</div>
+          <div class="date" contenteditable="true">2026.12.19</div>
+        </header>
+        <div class="identity">
+          <span>名前</span><span class="write-line"></span><span></span><span>No.</span><span class="write-line"></span>
+        </div>
+        <main class="sections">
+          <section class="section">
+            <div class="section-head"><span class="num">01</span><span class="section-title" contenteditable="true">シュートパワーチャレンジ</span></div>
+            <div class="items">
+              <div class="item"><span class="check"></span><span contenteditable="true">参加</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">7000以上</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">12000以上</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">ぴったり賞</span></div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="section-head"><span class="num">02</span><span class="section-title" contenteditable="true">連勝バトル</span></div>
+            <div class="items">
+              <div class="item"><span class="check"></span><span contenteditable="true">参加</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">3連勝</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">5連勝</span></div>
+              <div class="item"><span class="check"></span><span contenteditable="true">10連勝</span></div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="section-head"><span class="num">03</span><span class="section-title" contenteditable="true">体験コーナー</span></div>
+            <div class="items">
+              <div class="item"><span class="check"></span><span contenteditable="true">参加</span></div>
+            </div>
+          </section>
+        </main>
+        <footer class="footer">BEYBLADEX TEAM VRABL</footer>
+      </div>
+    </article>
+  </template>
+</div>
+<script>
+  const sheet = document.querySelector('.sheet');
+  const template = document.getElementById('card-template');
+  for (let i = 0; i < 4; i++) sheet.appendChild(template.content.cloneNode(true));
+</script>
+</body>
+</html>
